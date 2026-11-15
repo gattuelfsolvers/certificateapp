@@ -122,6 +122,37 @@ export default function ProfileSettingsView({ clientData, showToast }) {
   const [pairingCodeResult, setPairingCodeResult] = useState('');
   const [isGeneratingPairCode, setIsGeneratingPairCode] = useState(false);
 
+  // Load saved Jharsewa credentials from Engine SQLite DB on mount
+  useEffect(() => {
+    let isMounted = true;
+    const fetchJharsewaCreds = async () => {
+      try {
+        let res;
+        try {
+          res = await axios.get('http://localhost:5000/api/settings/jharsewa-credentials');
+        } catch (lErr) {
+          res = await axios.get('/api/settings/jharsewa-credentials');
+        }
+        if (res && res.data && res.data.success && isMounted) {
+          if (res.data.username) {
+            setJharsewaCreds(prev => ({
+              ...prev,
+              userId: res.data.username,
+              password: res.data.password || prev.password
+            }));
+            localStorage.setItem('JHARSEWA_CLIENT_CREDS', JSON.stringify({
+              userId: res.data.username,
+              password: res.data.password || '',
+              autoSyncEnabled: true
+            }));
+          }
+        }
+      } catch (err) {}
+    };
+    fetchJharsewaCreds();
+    return () => { isMounted = false; };
+  }, []);
+
   // Poll live WhatsApp engine status from local port 5000 or cloud backend
   useEffect(() => {
     let isMounted = true;

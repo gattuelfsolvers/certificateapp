@@ -90,6 +90,13 @@ router.post('/validate-jharsewa', async (req, res) => {
       create: { key: 'JHARSEWA_OPERATOR_NAME', value: profileData.operatorName }
     });
 
+    
+
+    try {
+      const { killRunningBrowserSession } = require('../services/jharsewa.service');
+      await killRunningBrowserSession();
+    } catch (kErr) {}
+
     res.json({
       success: true,
       operatorName: profileData.operatorName,
@@ -126,6 +133,12 @@ router.post('/jharsewa-credentials', async (req, res) => {
       update: { value: password.trim() },
       create: { key: 'JHARSEWA_PASSWORD', value: password.trim() }
     });
+
+    // Reset browser session
+    try {
+      const { killRunningBrowserSession } = require('../services/jharsewa.service');
+      await killRunningBrowserSession();
+    } catch (kErr) {}
 
     res.json({
       success: true,
