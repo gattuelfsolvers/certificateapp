@@ -163,6 +163,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [showHandedOverPage, setShowHandedOverPage] = useState(false);
+  const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
   const [certTypeFilter, setCertTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   
@@ -1295,6 +1296,14 @@ ${listLines}
 
   const handleToggleHandedOver = async (cert) => {
     const nextVal = !cert.handedOver;
+    const duesVal = Number(cert.duesAmount ?? Math.max(0, (Number(cert.totalFee) || 0) - (Number(cert.paidAmount) || 0)));
+
+    // If marking as Given and dues are pending, require clearing dues first
+    if (nextVal && duesVal > 0) {
+      setPendingHandoverCert(cert);
+      return;
+    }
+
     const updatedPayload = {
       ...cert,
       handedOver: nextVal,
@@ -1311,6 +1320,28 @@ ${listLines}
       }
     } catch (err) {
       showToast('error', 'Update Failed', err.message || 'Status update nahi ho saka.');
+    }
+  };
+
+  const handleConfirmClearDuesAndHandover = async () => {
+    if (!pendingHandoverCert) return;
+    const cert = pendingHandoverCert;
+    const totalFee = Number(cert.totalFee) || 0;
+    const updatedPayload = {
+      ...cert,
+      paidAmount: totalFee,
+      duesAmount: 0,
+      handedOver: true,
+      handedOverAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      setCertificates(prev => prev.map(c => String(c.id) === String(cert.id) ? updatedPayload : c));
+      await saveCertificateToFirebase(updatedPayload);
+      setPendingHandoverCert(null);
+      showToast('success', 'Dues Cleared & Handed Over', `${cert.applicantName} (${cert.refNo}) ka full payment clear karke Delivered Archive me bhej diya gaya.`);
+    } catch (err) {
+      showToast('error', 'Update Failed', err.message || 'Payment clear nahi ho saka.');
     }
   };
 
@@ -3598,6 +3629,55 @@ ${listLines}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition"
               >
                 बंद करें (Close)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Dues Before Marking Certificate as Given Modal */}
+      {pendingHandoverCert && (
+        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-2xl font-black">
+              ₹
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-slate-900">बकाया राशि बाकी है (Dues Pending)</h3>
+              <p className="text-xs text-slate-600 mt-1">
+                <strong>{pendingHandoverCert.applicantName}</strong> ({pendingHandoverCert.refNo}) ko <strong>Given</strong> mark karne se pehle baki payment clear karein.
+              </p>
+            </div>
+            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs space-y-1.5 text-left">
+              <div className="flex justify-between">
+                <span className="text-slate-600 font-semibold">Total Fee:</span>
+                <span className="font-bold text-slate-900">₹{Number(pendingHandoverCert.totalFee) || 0}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 font-semibold">Already Paid:</span>
+                <span className="font-bold text-emerald-700">₹{Number(pendingHandoverCert.paidAmount) || 0}</span>
+              </div>
+              <div className="flex justify-between border-t border-rose-200 pt-1.5 text-sm">
+                <span className="text-rose-700 font-extrabold">Remaining Dues:</span>
+                <span className="font-black text-rose-700">
+                  ₹{Number(pendingHandoverCert.duesAmount ?? Math.max(0, (Number(pendingHandoverCert.totalFee) || 0) - (Number(pendingHandoverCert.paidAmount) || 0)))}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleConfirmClearDuesAndHandover}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition cursor-pointer"
+              >
+                ✓ Clear Dues & Mark Given
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingHandoverCert(null)}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition cursor-pointer"
+              >
+                Cancel
               </button>
             </div>
           </div>
