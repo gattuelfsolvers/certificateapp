@@ -2120,25 +2120,34 @@ Contact: 7781931880
                           <div className="flex items-center justify-center gap-1.5">
                             {cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') ? (
                               <>
-                                {/* Delivered: Given Option */}
-                                <label
-                                  title={cert.handedOver ? 'Uncheck to restore to Main Dashboard' : 'Customer ko printout de diya? Check karein'}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border cursor-pointer select-none transition shadow-xs ${
+                                {/* Delivered: Modern iOS Toggle Switch (Given) */}
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={Boolean(cert.handedOver)}
+                                  onClick={() => handleToggleHandedOver(cert)}
+                                  title={cert.handedOver ? 'Uncheck to restore to Main Dashboard' : 'Customer ko printout de diya? Toggle ON karein'}
+                                  className={`inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-full border cursor-pointer select-none transition-all duration-200 shadow-xs ${
                                     cert.handedOver
-                                      ? 'bg-emerald-600 border-emerald-700 text-white'
-                                      : 'bg-white border-slate-300 hover:border-emerald-500 text-slate-700'
+                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                      : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-500'
                                   }`}
                                 >
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(cert.handedOver)}
-                                    onChange={() => handleToggleHandedOver(cert)}
-                                    className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-                                  />
-                                  <span className="text-[10px] font-black uppercase tracking-tight">
-                                    {cert.handedOver ? 'Given' : 'Give?'}
+                                  <span className="text-[10px] font-extrabold tracking-tight">
+                                    {cert.handedOver ? 'Given' : 'Give'}
                                   </span>
-                                </label>
+                                  <span
+                                    className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                                      cert.handedOver ? 'bg-emerald-500' : 'bg-slate-300'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                                        cert.handedOver ? 'translate-x-3.5' : 'translate-x-0.5'
+                                      }`}
+                                    />
+                                  </span>
+                                </button>
 
                                 {/* Delivered: Download Button */}
                                 <button
