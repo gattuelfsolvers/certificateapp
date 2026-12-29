@@ -1295,6 +1295,35 @@ ${listLines}
     return certificates.filter(c => subCodes.includes(c.certType)).length;
   };
 
+  const sendHandedOverWhatsApp = (cert) => {
+    if (isLicenseExpired || !cert || !cert.mobile) return;
+    const fullCertName = getCertFullDisplayName(cert.certType);
+    const formattedDate = formatDateDDMMYYYY(new Date());
+    const messageText = `*APNA DIGITAL HUB*
+(A Part of Gattu Computer Works)
+LIC Building, Khesmi, Gomoh, Dhanbad
+Contact: 7781931880
+------------------------------------
+📄 रेफरेंस नंबर: *${cert.refNo}*
+👤 आवेदक का नाम: *${cert.applicantName}*
+📜 प्रमाण पत्र का प्रकार: *${fullCertName}*
+📅 वितरण तिथि: *${formattedDate}*
+
+✅ आपका प्रमाण पत्र *"${fullCertName}"* (Ref: *${cert.refNo}*) आपको *सफलतापूर्वक प्रदान कर दिया गया है।*
+
+हमें सेवा का अवसर देने के लिए धन्यवाद!`;
+
+    axios.post('http://localhost:5000/api/whatsapp/test-message', {
+      mobile: cert.mobile,
+      message: messageText
+    }).catch(() => {
+      axios.post('/api/whatsapp/test-message', {
+        mobile: cert.mobile,
+        message: messageText
+      }).catch(err => console.error('Handed over WhatsApp error:', err));
+    });
+  };
+
   const handleToggleHandedOver = async (cert) => {
     const nextVal = !cert.handedOver;
     const duesVal = Number(cert.duesAmount ?? Math.max(0, (Number(cert.totalFee) || 0) - (Number(cert.paidAmount) || 0)));
@@ -1315,7 +1344,8 @@ ${listLines}
       setCertificates(prev => prev.map(c => String(c.id) === String(cert.id) ? updatedPayload : c));
       await saveCertificateToFirebase(updatedPayload);
       if (nextVal) {
-        showToast('success', 'Moved to Handed Over', `${cert.applicantName} (${cert.refNo}) ko Delivered/Handed Over page par bhej diya gaya.`);
+        sendHandedOverWhatsApp(updatedPayload);
+        showToast('success', 'Moved to Handed Over', `${cert.applicantName} (${cert.refNo}) ko Delivered/Handed Over page par bhej diya gaya & WhatsApp message bhej diya!`);
       } else {
         showToast('info', 'Restored to Dashboard', `${cert.applicantName} (${cert.refNo}) wapas main dashboard par aa gaya.`);
       }
@@ -1339,8 +1369,9 @@ ${listLines}
     try {
       setCertificates(prev => prev.map(c => String(c.id) === String(cert.id) ? updatedPayload : c));
       await saveCertificateToFirebase(updatedPayload);
+      sendHandedOverWhatsApp(updatedPayload);
       setPendingHandoverCert(null);
-      showToast('success', 'Dues Cleared & Handed Over', `${cert.applicantName} (${cert.refNo}) ka full payment clear karke Delivered Archive me bhej diya gaya.`);
+      showToast('success', 'Dues Cleared & Handed Over', `${cert.applicantName} (${cert.refNo}) ka full payment clear karke Delivered Archive me bhej diya gaya & WhatsApp message bhej diya!`);
     } catch (err) {
       showToast('error', 'Update Failed', err.message || 'Payment clear nahi ho saka.');
     }
