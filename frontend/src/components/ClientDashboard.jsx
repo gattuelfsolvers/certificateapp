@@ -165,6 +165,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [showHandedOverPage, setShowHandedOverPage] = useState(false);
   const [showRejectedPage, setShowRejectedPage] = useState(false);
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
+  const [downloadedFiles, setDownloadedFiles] = useState([]);
   const [downloadPdfModal, setDownloadPdfModal] = useState({
     isOpen: false,
     step: 'DOWNLOADING', // 'DOWNLOADING' | 'SUCCESS' | 'ERROR'
@@ -1334,6 +1335,27 @@ Contact: 7781931880
     });
   };
 
+  // Load list of locally cached PDFs from backend so green tick marks are 100% accurate
+  const refreshDownloadedFiles = async () => {
+    try {
+      const res = await axios.get('http://localhost:5000/api/certificates/downloaded-list');
+      if (res?.data?.success && Array.isArray(res.data.files)) {
+        setDownloadedFiles(res.data.files);
+      }
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    refreshDownloadedFiles();
+  }, []);
+
+  const isCertDownloaded = (cert) => {
+    if (!cert) return false;
+    if (cert.pdfDownloaded) return true;
+    const safeRef = String(cert.refNo || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
+    return Boolean(safeRef && downloadedFiles.some(f => f.includes(safeRef)));
+  };
+
   const handleDownloadCertPdf = async (cert, inline = false) => {
     const safeApplicant = String(cert.applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const safeRef = String(cert.refNo || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
@@ -1370,7 +1392,8 @@ Contact: 7781931880
       }
       const blobUrl = URL.createObjectURL(blob);
 
-      // Persist pdfDownloaded flag in Firebase so checkmark stays forever
+      // Refresh local downloaded list & persist pdfDownloaded flag in Firebase
+      setDownloadedFiles(prev => prev.includes(fileName) ? prev : [...prev, fileName]);
       if (!cert.pdfDownloaded) {
         const updatedCert = {
           ...cert,
@@ -2250,14 +2273,14 @@ Contact: 7781931880
                                 <button
                                   type="button"
                                   onClick={() => handleDownloadCertPdf(cert, false)}
-                                  title={cert.pdfDownloaded ? `Already Downloaded (${cert.pdfFileName || cert.refNo}) — Click to re-download` : 'Download English Certificate PDF'}
+                                  title={isCertDownloaded(cert) ? `Already Downloaded (${cert.pdfFileName || cert.refNo}) — Click to re-download` : 'Download English Certificate PDF'}
                                   className={`p-2 rounded-xl border transition shadow-xs ${
-                                    cert.pdfDownloaded
+                                    isCertDownloaded(cert)
                                       ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
                                       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                                   }`}
                                 >
-                                  {cert.pdfDownloaded ? (
+                                  {isCertDownloaded(cert) ? (
                                     <CheckCircle2 className="w-4 h-4 text-white" />
                                   ) : (
                                     <Download className="w-4 h-4" />
@@ -2287,11 +2310,16 @@ Contact: 7781931880
                               </>
                             )}
 
-                            {/* 2.5 Print (For Delivered: opens PDF with print option; otherwise Print Receipt) */}
+                            {/* 2.5 Print (For Delivered: instantly opens cached PDF for print; otherwise Print Receipt) */}
                             <button
                               onClick={() => {
                                 if (cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED')) {
-                                  handleDownloadCertPdf(cert, true);
+                                  if (isCertDownloaded(cert)) {
+                                    const url = `http://localhost:5000/api/certificates/view-pdf?refNo=${encodeURIComponent(cert.refNo || '')}&applicantName=${encodeURIComponent(cert.applicantName || '')}`;
+                                    window.open(url, '_blank');
+                                  } else {
+                                    handleDownloadCertPdf(cert, true);
+                                  }
                                 } else {
                                   setReceiptModalCert(cert);
                                 }
