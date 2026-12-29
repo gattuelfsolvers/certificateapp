@@ -1331,24 +1331,23 @@ Contact: 7781931880
 
     showToast('info', inline ? 'Opening PDF...' : 'Downloading PDF...', `${fileName} fetch ho raha hai, kripya pratiksha karein...`);
     try {
-      let res;
-      try {
-        res = await axios.post('http://localhost:5000/api/certificates/download-pdf', {
-          refNo: cert.refNo,
-          applicantName: cert.applicantName,
-          entryDate: cert.entryDate,
-          inline
-        }, { responseType: 'blob' });
-      } catch (lErr) {
-        res = await axios.post('/api/certificates/download-pdf', {
-          refNo: cert.refNo,
-          applicantName: cert.applicantName,
-          entryDate: cert.entryDate,
-          inline
-        }, { responseType: 'blob' });
+      const res = await axios.post('http://localhost:5000/api/certificates/download-pdf', {
+        refNo: cert.refNo,
+        applicantName: cert.applicantName,
+        entryDate: cert.entryDate,
+        inline
+      }, { responseType: 'blob' });
+
+      const contentType = String(res.headers?.['content-type'] || '').toLowerCase();
+      if (!contentType.includes('application/pdf') || !res.data || res.data.size < 100) {
+        throw new Error('Server ne valid PDF file return nahi ki. Kripya Local Backend Engine check/restart karein.');
       }
 
       const blob = new Blob([res.data], { type: 'application/pdf' });
+      const headerText = await blob.slice(0, 5).text();
+      if (!headerText.startsWith('%PDF')) {
+        throw new Error('Download hui file valid PDF nahi hai. Kripya Jharsewa login aur Local Engine check karein.');
+      }
       const blobUrl = URL.createObjectURL(blob);
 
       // Persist pdfDownloaded flag in Firebase so checkmark stays forever
