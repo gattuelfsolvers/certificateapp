@@ -162,6 +162,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [showHandedOverPage, setShowHandedOverPage] = useState(false);
   const [certTypeFilter, setCertTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   
@@ -240,6 +241,18 @@ export default function ClientDashboard({ clientData, onLogout }) {
     unchangedCount: 0,
     errorCount: 0
   });
+
+  // Auto-scroll to whichever certificate is currently being scanned (PROCESSING) in the Bulk Sync modal
+  const activeSyncItemId = bulkSyncModal.isOpen
+    ? (bulkSyncModal.items.find(i => i.status === 'PROCESSING')?.id || null)
+    : null;
+  useEffect(() => {
+    if (!activeSyncItemId) return;
+    const el = document.getElementById(`bulk-sync-item-${activeSyncItemId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeSyncItemId]);
 
   // Set of Certificate IDs that received a newly updated status exclusively via Sync All
   const [newlyUpdatedCertIds, setNewlyUpdatedCertIds] = useState(new Set());
@@ -349,7 +362,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
 
           if (liveCert.syncStatus === 'PROCESSING') {
             itemStatus = 'PROCESSING';
-          } else if (liveCert.syncStatus === 'COMPLETED' || (!liveCert.syncRequested && !liveCert.syncStatus)) {
+          } else if (liveCert.syncStatus === 'COMPLETED') {
             itemStatus = 'SUCCESS';
             newStatus = liveCert.currentStatus || liveCert.status || newStatus;
           } else if (liveCert.syncStatus === 'ERROR') {
@@ -357,6 +370,8 @@ export default function ClientDashboard({ clientData, onLogout }) {
             errorReason = liveCert.syncError || 'Portal sync failed';
           } else if (liveCert.syncStatus === 'QUEUED') {
             itemStatus = 'PENDING';
+          } else if (!liveCert.syncRequested && !liveCert.syncStatus && (item.status === 'PROCESSING' || item.status === 'PENDING')) {
+            itemStatus = item.status;
           }
 
           if (itemStatus === 'SUCCESS') {
@@ -402,20 +417,20 @@ export default function ClientDashboard({ clientData, onLogout }) {
     }, currentClientId);
     checkLocalEngine();
 
-    // Auto-Safety Watchdog: If any certificate has been stuck in QUEUED or PROCESSING for > 60s, auto-cancel them
+    // Auto-Safety Watchdog: Only timeout a certificate that is actively stuck in PROCESSING for > 90s (never cancel QUEUED items waiting in line)
     const watchdogInterval = setInterval(() => {
       const now = Date.now();
       setCertificates(prevCerts => {
         const stuckList = prevCerts.filter(c => {
-          if (c.syncStatus !== 'QUEUED' && c.syncStatus !== 'PROCESSING') return false;
-          const reqTime = c.syncRequestedAt || c.syncStartedAt;
+          if (c.syncStatus !== 'PROCESSING') return false;
+          const reqTime = c.syncStartedAt || c.syncRequestedAt;
           if (!reqTime) return false;
           const diffMs = now - new Date(reqTime).getTime();
-          return diffMs > 60000; // 60 seconds timeout
+          return diffMs > 90000; // 90 seconds timeout for active PROCESSING only
         });
 
         if (stuckList.length > 0) {
-          console.warn(`⏱️ [Watchdog] Detected ${stuckList.length} stuck sync request(s) exceeding 60s timeout. Auto-resolving...`);
+          console.warn(`⏱️ [Watchdog] Detected ${stuckList.length} stuck PROCESSING sync request(s) exceeding 90s timeout. Auto-resolving...`);
           stopAllCertificateSyncOnFirebase(stuckList.map(s => s.id)).catch(() => null);
         }
         return prevCerts;
@@ -744,6 +759,7 @@ Contact: 7781931880
       const grandTotalFee = itemsToSave.reduce((sum, item) => sum + (parseFloat(item.totalFee) || 0), 0);
       const totalPaid = parseFloat(paidAmountInput) || 0;
 
+      const savedPayloads = [];
       for (let i = 0; i < itemsToSave.length; i++) {
         const item = itemsToSave[i];
         const itemPaid = itemsToSave.length === 1 
@@ -770,9 +786,46 @@ Contact: 7781931880
         };
 
         await saveCertificateToFirebase(payload);
+        savedPayloads.push(payload);
+      }
 
-        // Automatic WhatsApp Receipt & Initial Status Alert Dispatch (Always automatic for new entries)
-        sendStatusUpdateWhatsApp(payload, 'INITIATED', 'INITIAL_RECEIPT');
+      // Automatic WhatsApp Receipt: Send 1 SINGLE combined message when multiple certificates are added together
+      if (!isLicenseExpired && savedPayloads.length === 1) {
+        sendStatusUpdateWhatsApp(savedPayloads[0], 'INITIATED', 'INITIAL_RECEIPT');
+      } else if (!isLicenseExpired && savedPayloads.length > 1) {
+        const first = savedPayloads[0];
+        const totalFeeSum = savedPayloads.reduce((sum, p) => sum + (Number(p.totalFee) || 0), 0);
+        const totalPaidSum = savedPayloads.reduce((sum, p) => sum + (Number(p.paidAmount) || 0), 0);
+        const totalDuesSum = savedPayloads.reduce((sum, p) => sum + (Number(p.duesAmount) || 0), 0);
+        const formattedDate = formatDateDDMMYYYY(first.entryDate || new Date());
+        const listLines = savedPayloads.map((p, idx) =>
+          `${idx + 1}. *${getCertFullDisplayName(p.certType)}* — Ref: ${p.refNo}`
+        ).join('\n');
+        const duesLine = totalDuesSum > 0 ? `\n💰 कुल बकाया राशि (Total Dues): *₹${totalDuesSum}*` : '';
+        const combinedMessage = `*APNA DIGITAL HUB*
+(A Part of Gattu Computer Works)
+LIC Building, Khesmi, Gomoh, Dhanbad
+Contact: 7781931880
+------------------------------------
+👤 आवेदक का नाम: *${first.applicantName}*
+📅 आवेदन तिथि: *${formattedDate}*
+🔄 स्थिति (Status): *INITIATED*
+
+📜 *दर्ज किए गए प्रमाण पत्र (${savedPayloads.length}):*
+${listLines}
+
+💵 कुल शुल्क: *₹${totalFeeSum}* | जमा: *₹${totalPaidSum}*${duesLine}
+
+किसी प्रकार के अपडेट पर आपको सूचित किया जाएगा। धन्यवाद!`;
+        axios.post('http://localhost:5000/api/whatsapp/test-message', {
+          mobile: first.mobile,
+          message: combinedMessage
+        }).catch(() => {
+          axios.post('/api/whatsapp/test-message', {
+            mobile: first.mobile,
+            message: combinedMessage
+          }).catch(err => console.error('Combined WhatsApp error:', err));
+        });
       }
 
       setIsEntryModalOpen(false);
@@ -1240,9 +1293,39 @@ Contact: 7781931880
     return certificates.filter(c => subCodes.includes(c.certType)).length;
   };
 
+  const handleToggleHandedOver = async (cert) => {
+    const nextVal = !cert.handedOver;
+    const updatedPayload = {
+      ...cert,
+      handedOver: nextVal,
+      handedOverAt: nextVal ? new Date().toISOString() : null,
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      setCertificates(prev => prev.map(c => String(c.id) === String(cert.id) ? updatedPayload : c));
+      await saveCertificateToFirebase(updatedPayload);
+      if (nextVal) {
+        showToast('success', 'Moved to Handed Over', `${cert.applicantName} (${cert.refNo}) ko Delivered/Handed Over page par bhej diya gaya.`);
+      } else {
+        showToast('info', 'Restored to Dashboard', `${cert.applicantName} (${cert.refNo}) wapas main dashboard par aa gaya.`);
+      }
+    } catch (err) {
+      showToast('error', 'Update Failed', err.message || 'Status update nahi ho saka.');
+    }
+  };
+
+  const handedOverCount = certificates.filter(c => c.handedOver === true).length;
+
   // Filtered & Sorted List (Newest Entry First / Date Wise Descending)
   const filteredCertificates = certificates
     .filter(c => {
+      // Separate Main Dashboard vs Delivered/Handed Over Archive Page
+      if (showHandedOverPage) {
+        if (!c.handedOver) return false;
+      } else {
+        if (c.handedOver) return false;
+      }
+
       const matchesSearch = 
         (c.refNo && c.refNo.toLowerCase().includes(search.toLowerCase())) ||
         (c.applicantName && c.applicantName.toLowerCase().includes(search.toLowerCase())) ||
@@ -1816,6 +1899,20 @@ Contact: 7781931880
                 <option value="SDO_WAITING">SDO Waiting (SDO / DC)</option>
               </select>
 
+              {/* 1.5 Handed Over (Delivered Archive Page) Toggle */}
+              <button
+                onClick={() => setShowHandedOverPage(prev => !prev)}
+                title={showHandedOverPage ? 'Wapas Main Dashboard par jayein' : 'Sabhi purane Delivered / Handed Over certificates dekhein'}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition shadow-xs border ${
+                  showHandedOverPage
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                }`}
+              >
+                <CheckCircle2 className={`w-4 h-4 ${showHandedOverPage ? 'text-white' : 'text-emerald-600'}`} />
+                <span>{showHandedOverPage ? '← Back to Dashboard' : `Delivered Archive (${handedOverCount})`}</span>
+              </button>
+
               {/* 2. Sync List Button (Live Jharsewa Sync for Current Filtered List) */}
               <button 
                 onClick={handleSyncFilteredList}
@@ -1910,6 +2007,26 @@ Contact: 7781931880
                             <span className={`px-3 py-1 rounded-full text-[10px] uppercase font-black inline-block tracking-tight ${getStatusBadgeStyle(cert.currentStatus)}`}>
                               {cert.currentStatus || 'INITIATED'}
                             </span>
+                            {cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') && (
+                              <label
+                                title={cert.handedOver ? 'Uncheck to restore to Main Dashboard' : 'Customer ko printout de diya? Check karein (Archive page par jayega)'}
+                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border cursor-pointer select-none transition shadow-2xs ${
+                                  cert.handedOver
+                                    ? 'bg-emerald-600 border-emerald-700 text-white'
+                                    : 'bg-white border-slate-300 hover:border-emerald-500 text-slate-700'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(cert.handedOver)}
+                                  onChange={() => handleToggleHandedOver(cert)}
+                                  className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+                                />
+                                <span className="text-[9px] font-black uppercase tracking-tight">
+                                  {cert.handedOver ? 'Given' : 'Give?'}
+                                </span>
+                              </label>
+                            )}
                             {newlyUpdatedCertIds.has(String(cert.id)) && (
                               <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs animate-bounce" title="Status newly updated in last Sync All!">
                                 ✨ NEW
@@ -3251,6 +3368,7 @@ Contact: 7781931880
             <div className="flex-1 overflow-y-auto space-y-2.5 max-h-[42vh] pr-1">
               {bulkSyncModal.items.map((item, idx) => (
                 <div 
+                  id={`bulk-sync-item-${item.id}`}
                   key={item.id || idx}
                   className={`p-3.5 rounded-2xl border transition text-xs ${
                     item.newStatus?.includes('DELIVERED')

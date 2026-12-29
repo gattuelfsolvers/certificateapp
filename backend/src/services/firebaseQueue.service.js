@@ -175,8 +175,12 @@ async function processQueueItem(certId, certData) {
       });
     } catch (dbErr) {}
 
-    // 5. Send automated WhatsApp message to applicant if mobile is present AND autoStatusWhatsApp is enabled
-    if (certData.mobile) {
+    // 5. Send automated WhatsApp message to applicant if mobile is present, status ACTUALLY changed, AND autoStatusWhatsApp is enabled
+    const hasStatusChanged = String(newStatus).trim().toUpperCase() !== String(oldStatus).trim().toUpperCase();
+    if (certData.mobile && !hasStatusChanged) {
+      console.log(`ℹ️ [FirebaseQueue] Status unchanged (${oldStatus} -> ${newStatus}) for ${certData.refNo}. Skipping auto WhatsApp.`);
+    }
+    if (certData.mobile && hasStatusChanged) {
       try {
         // Check if auto status WhatsApp dispatch is enabled in app_settings
         let autoStatusWhatsApp = true;
