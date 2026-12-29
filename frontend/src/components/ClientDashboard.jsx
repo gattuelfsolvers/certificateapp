@@ -1324,6 +1324,56 @@ Contact: 7781931880
     });
   };
 
+  const handleDownloadCertPdf = async (cert, inline = false) => {
+    const safeApplicant = String(cert.applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const safeRef = String(cert.refNo || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
+    const fileName = `${safeApplicant}_${safeRef}.pdf`;
+
+    showToast('info', inline ? 'Opening PDF...' : 'Downloading PDF...', `${fileName} fetch ho raha hai, kripya pratiksha karein...`);
+    try {
+      let res;
+      try {
+        res = await axios.post('http://localhost:5000/api/certificates/download-pdf', {
+          refNo: cert.refNo,
+          applicantName: cert.applicantName,
+          entryDate: cert.entryDate,
+          inline
+        }, { responseType: 'blob' });
+      } catch (lErr) {
+        res = await axios.post('/api/certificates/download-pdf', {
+          refNo: cert.refNo,
+          applicantName: cert.applicantName,
+          entryDate: cert.entryDate,
+          inline
+        }, { responseType: 'blob' });
+      }
+
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+
+      if (inline) {
+        const win = window.open(blobUrl, '_blank');
+        if (win) {
+          win.addEventListener('load', () => {
+            try { win.print(); } catch (e) {}
+          });
+        }
+        showToast('success', 'PDF Ready to Print', `${fileName} print ke liye open ho gaya hai.`);
+      } else {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        showToast('success', 'PDF Downloaded', `${fileName} download ho gaya!`);
+      }
+    } catch (err) {
+      showToast('error', 'Download Failed', err?.response?.data?.error || err.message || 'Certificate PDF download nahi ho saka.');
+    }
+  };
+
   const handleToggleHandedOver = async (cert) => {
     const nextVal = !cert.handedOver;
     const duesVal = Number(cert.duesAmount ?? Math.max(0, (Number(cert.totalFee) || 0) - (Number(cert.paidAmount) || 0)));
@@ -2152,8 +2202,8 @@ Contact: 7781931880
                                 {/* Delivered: Download Button */}
                                 <button
                                   type="button"
-                                  onClick={() => showToast('info', 'Download', `Download logic (${cert.refNo}) abhi configure hona baaki hai.`)}
-                                  title="Download Certificate"
+                                  onClick={() => handleDownloadCertPdf(cert, false)}
+                                  title="Download English Certificate PDF"
                                   className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shadow-xs"
                                 >
                                   <Download className="w-4 h-4" />
@@ -2182,10 +2232,16 @@ Contact: 7781931880
                               </>
                             )}
 
-                            {/* 2.5 Print Receipt */}
+                            {/* 2.5 Print (For Delivered: opens PDF with print option; otherwise Print Receipt) */}
                             <button
-                              onClick={() => setReceiptModalCert(cert)}
-                              title="Print Receipt & Send WhatsApp"
+                              onClick={() => {
+                                if (cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED')) {
+                                  handleDownloadCertPdf(cert, true);
+                                } else {
+                                  setReceiptModalCert(cert);
+                                }
+                              }}
+                              title={cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') ? 'Open PDF & Print Certificate' : 'Print Receipt & Send WhatsApp'}
                               className="p-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition shadow-xs"
                             >
                               <Printer className="w-4 h-4 text-purple-600" />
