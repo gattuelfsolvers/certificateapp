@@ -163,6 +163,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [showHandedOverPage, setShowHandedOverPage] = useState(false);
+  const [showRejectedPage, setShowRejectedPage] = useState(false);
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
   const [certTypeFilter, setCertTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -1346,15 +1347,21 @@ ${listLines}
   };
 
   const handedOverCount = certificates.filter(c => c.handedOver === true).length;
+  const rejectedCount = certificates.filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('REJECTED')).length;
 
   // Filtered & Sorted List (Newest Entry First / Date Wise Descending)
   const filteredCertificates = certificates
     .filter(c => {
-      // Separate Main Dashboard vs Delivered/Handed Over Archive Page
-      if (showHandedOverPage) {
+      const isRejectedCert = c.currentStatus && String(c.currentStatus).toUpperCase().includes('REJECTED');
+
+      // Separate Main Dashboard vs Delivered/Handed Over Archive Page vs Rejected List Page
+      if (showRejectedPage) {
+        if (!isRejectedCert) return false;
+      } else if (showHandedOverPage) {
         if (!c.handedOver) return false;
       } else {
         if (c.handedOver) return false;
+        if (isRejectedCert && statusFilter !== 'REJECTED') return false;
       }
 
       const matchesSearch = 
@@ -1932,7 +1939,10 @@ ${listLines}
 
               {/* 1.5 Handed Over (Delivered Archive Page) Toggle */}
               <button
-                onClick={() => setShowHandedOverPage(prev => !prev)}
+                onClick={() => {
+                  setShowRejectedPage(false);
+                  setShowHandedOverPage(prev => !prev);
+                }}
                 title={showHandedOverPage ? 'Wapas Main Dashboard par jayein' : 'Sabhi purane Delivered / Handed Over certificates dekhein'}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition shadow-xs border ${
                   showHandedOverPage
@@ -1942,6 +1952,23 @@ ${listLines}
               >
                 <CheckCircle2 className={`w-4 h-4 ${showHandedOverPage ? 'text-white' : 'text-emerald-600'}`} />
                 <span>{showHandedOverPage ? '← Back to Dashboard' : `Delivered Archive (${handedOverCount})`}</span>
+              </button>
+
+              {/* 1.6 Rejected Certificates List Toggle */}
+              <button
+                onClick={() => {
+                  setShowHandedOverPage(false);
+                  setShowRejectedPage(prev => !prev);
+                }}
+                title={showRejectedPage ? 'Wapas Main Dashboard par jayein' : 'Sabhi Rejected certificates ki alag list dekhein'}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition shadow-xs border ${
+                  showRejectedPage
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                    : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200'
+                }`}
+              >
+                <XCircle className={`w-4 h-4 ${showRejectedPage ? 'text-white' : 'text-rose-600'}`} />
+                <span>{showRejectedPage ? '← Back to Dashboard' : `Rejected (${rejectedCount})`}</span>
               </button>
 
               {/* 2. Sync List Button (Live Jharsewa Sync for Current Filtered List) */}
@@ -2038,26 +2065,6 @@ ${listLines}
                             <span className={`px-3 py-1 rounded-full text-[10px] uppercase font-black inline-block tracking-tight ${getStatusBadgeStyle(cert.currentStatus)}`}>
                               {cert.currentStatus || 'INITIATED'}
                             </span>
-                            {cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') && (
-                              <label
-                                title={cert.handedOver ? 'Uncheck to restore to Main Dashboard' : 'Customer ko printout de diya? Check karein (Archive page par jayega)'}
-                                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border cursor-pointer select-none transition shadow-2xs ${
-                                  cert.handedOver
-                                    ? 'bg-emerald-600 border-emerald-700 text-white'
-                                    : 'bg-white border-slate-300 hover:border-emerald-500 text-slate-700'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(cert.handedOver)}
-                                  onChange={() => handleToggleHandedOver(cert)}
-                                  className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
-                                />
-                                <span className="text-[9px] font-black uppercase tracking-tight">
-                                  {cert.handedOver ? 'Given' : 'Give?'}
-                                </span>
-                              </label>
-                            )}
                             {newlyUpdatedCertIds.has(String(cert.id)) && (
                               <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-xs animate-bounce" title="Status newly updated in last Sync All!">
                                 ✨ NEW
@@ -2080,24 +2087,60 @@ ${listLines}
                         </td>
                         <td className="px-6 py-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            {/* 1. Sync Status Bot */}
-                            <button
-                              onClick={() => handleSyncSingle(cert)}
-                              disabled={syncingId === cert.id || cert.syncStatus === 'QUEUED' || cert.syncStatus === 'PROCESSING'}
-                              title="Sync Jharsewa Status"
-                              className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition shadow-xs disabled:opacity-50"
-                            >
-                              <RefreshCw className={`w-4 h-4 ${(syncingId === cert.id || cert.syncStatus === 'QUEUED' || cert.syncStatus === 'PROCESSING') ? 'animate-spin text-blue-600' : ''}`} />
-                            </button>
+                            {cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') ? (
+                              <>
+                                {/* Delivered: Given Option */}
+                                <label
+                                  title={cert.handedOver ? 'Uncheck to restore to Main Dashboard' : 'Customer ko printout de diya? Check karein'}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border cursor-pointer select-none transition shadow-xs ${
+                                    cert.handedOver
+                                      ? 'bg-emerald-600 border-emerald-700 text-white'
+                                      : 'bg-white border-slate-300 hover:border-emerald-500 text-slate-700'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(cert.handedOver)}
+                                    onChange={() => handleToggleHandedOver(cert)}
+                                    className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer"
+                                  />
+                                  <span className="text-[10px] font-black uppercase tracking-tight">
+                                    {cert.handedOver ? 'Given' : 'Give?'}
+                                  </span>
+                                </label>
 
-                            {/* 2. View Entry */}
-                            <button
-                              onClick={() => handleOpenViewModal(cert)}
-                              title="View Details"
-                              className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition shadow-xs"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
+                                {/* Delivered: Download Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => showToast('info', 'Download', `Download logic (${cert.refNo}) abhi configure hona baaki hai.`)}
+                                  title="Download Certificate"
+                                  className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shadow-xs"
+                                >
+                                  <Download className="w-4 h-4" />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {/* 1. Sync Status Bot */}
+                                <button
+                                  onClick={() => handleSyncSingle(cert)}
+                                  disabled={syncingId === cert.id || cert.syncStatus === 'QUEUED' || cert.syncStatus === 'PROCESSING'}
+                                  title="Sync Jharsewa Status"
+                                  className="p-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition shadow-xs disabled:opacity-50"
+                                >
+                                  <RefreshCw className={`w-4 h-4 ${(syncingId === cert.id || cert.syncStatus === 'QUEUED' || cert.syncStatus === 'PROCESSING') ? 'animate-spin text-blue-600' : ''}`} />
+                                </button>
+
+                                {/* 2. View Entry */}
+                                <button
+                                  onClick={() => handleOpenViewModal(cert)}
+                                  title="View Details"
+                                  className="p-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition shadow-xs"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
 
                             {/* 2.5 Print Receipt */}
                             <button
@@ -2117,14 +2160,16 @@ ${listLines}
                               <Edit className="w-4 h-4" />
                             </button>
 
-                            {/* 4. Delete Entry */}
-                            <button
-                              onClick={() => handleDeleteCertificate(cert.id, cert.refNo)}
-                              title="Delete Entry"
-                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition shadow-xs"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {/* 4. Delete Entry (hidden for Delivered certificates) */}
+                            {!(cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED')) && (
+                              <button
+                                onClick={() => handleDeleteCertificate(cert.id, cert.refNo)}
+                                title="Delete Entry"
+                                className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition shadow-xs"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
