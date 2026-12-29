@@ -1351,6 +1351,19 @@ Contact: 7781931880
       const blob = new Blob([res.data], { type: 'application/pdf' });
       const blobUrl = URL.createObjectURL(blob);
 
+      // Persist pdfDownloaded flag in Firebase so checkmark stays forever
+      if (!cert.pdfDownloaded) {
+        const updatedCert = {
+          ...cert,
+          pdfDownloaded: true,
+          pdfFileName: fileName,
+          pdfDownloadedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        setCertificates(prev => prev.map(c => String(c.id) === String(cert.id) ? updatedCert : c));
+        saveCertificateToFirebase(updatedCert).catch(() => null);
+      }
+
       if (inline) {
         const win = window.open(blobUrl, '_blank');
         if (win) {
@@ -2199,14 +2212,22 @@ Contact: 7781931880
                                   </span>
                                 </button>
 
-                                {/* Delivered: Download Button */}
+                                {/* Delivered: Download Button (shows Tick once downloaded) */}
                                 <button
                                   type="button"
                                   onClick={() => handleDownloadCertPdf(cert, false)}
-                                  title="Download English Certificate PDF"
-                                  className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shadow-xs"
+                                  title={cert.pdfDownloaded ? `Already Downloaded (${cert.pdfFileName || cert.refNo}) — Click to re-download` : 'Download English Certificate PDF'}
+                                  className={`p-2 rounded-xl border transition shadow-xs ${
+                                    cert.pdfDownloaded
+                                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                  }`}
                                 >
-                                  <Download className="w-4 h-4" />
+                                  {cert.pdfDownloaded ? (
+                                    <CheckCircle2 className="w-4 h-4 text-white" />
+                                  ) : (
+                                    <Download className="w-4 h-4" />
+                                  )}
                                 </button>
                               </>
                             ) : (
