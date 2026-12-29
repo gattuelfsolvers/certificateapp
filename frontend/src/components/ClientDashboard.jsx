@@ -165,6 +165,16 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [showHandedOverPage, setShowHandedOverPage] = useState(false);
   const [showRejectedPage, setShowRejectedPage] = useState(false);
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
+  const [downloadPdfModal, setDownloadPdfModal] = useState({
+    isOpen: false,
+    step: 'DOWNLOADING', // 'DOWNLOADING' | 'SUCCESS' | 'ERROR'
+    applicantName: '',
+    refNo: '',
+    fileName: '',
+    errorReason: '',
+    blobUrl: null,
+    cert: null
+  });
   const [certTypeFilter, setCertTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   
@@ -1329,7 +1339,17 @@ Contact: 7781931880
     const safeRef = String(cert.refNo || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
     const fileName = `${safeApplicant}_${safeRef}.pdf`;
 
-    showToast('info', inline ? 'Opening PDF...' : 'Downloading PDF...', `${fileName} fetch ho raha hai, kripya pratiksha karein...`);
+    setDownloadPdfModal({
+      isOpen: true,
+      step: 'DOWNLOADING',
+      applicantName: cert.applicantName || '',
+      refNo: cert.refNo || '',
+      fileName,
+      errorReason: '',
+      blobUrl: null,
+      cert
+    });
+
     try {
       const res = await axios.post('http://localhost:5000/api/certificates/download-pdf', {
         refNo: cert.refNo,
@@ -1370,7 +1390,6 @@ Contact: 7781931880
             try { win.print(); } catch (e) {}
           });
         }
-        showToast('success', 'PDF Ready to Print', `${fileName} print ke liye open ho gaya hai.`);
       } else {
         const a = document.createElement('a');
         a.href = blobUrl;
@@ -1378,11 +1397,27 @@ Contact: 7781931880
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-        showToast('success', 'PDF Downloaded', `${fileName} download ho gaya!`);
       }
+
+      setDownloadPdfModal(prev => ({
+        ...prev,
+        step: 'SUCCESS',
+        blobUrl
+      }));
     } catch (err) {
-      showToast('error', 'Download Failed', err?.response?.data?.error || err.message || 'Certificate PDF download nahi ho saka.');
+      let errMsg = err?.response?.data?.error || err.message || 'Certificate PDF download nahi ho saka.';
+      if (err?.response?.data instanceof Blob) {
+        try {
+          const txt = await err.response.data.text();
+          const parsed = JSON.parse(txt);
+          if (parsed?.error) errMsg = parsed.error;
+        } catch (e) {}
+      }
+      setDownloadPdfModal(prev => ({
+        ...prev,
+        step: 'ERROR',
+        errorReason: errMsg
+      }));
     }
   };
 
@@ -3841,6 +3876,105 @@ Contact: 7781931880
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Certificate PDF Download Progress Popup Modal */}
+      {downloadPdfModal.isOpen && (
+        <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            {downloadPdfModal.step === 'DOWNLOADING' && (
+              <>
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <RefreshCw className="w-7 h-7 animate-spin" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Certificate PDF डाउनलोड हो रहा है...</h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    <strong>{downloadPdfModal.applicantName}</strong> ({downloadPdfModal.refNo})
+                  </p>
+                </div>
+                <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-3 text-xs font-bold text-indigo-800">
+                  ⏳ झारसेवा पोर्टल से English Certificate PDF फेच हो रहा है, कृपया प्रतीक्षा करें...
+                </div>
+              </>
+            )}
+
+            {downloadPdfModal.step === 'SUCCESS' && (
+              <>
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-emerald-800">PDF डाउनलोड पूर्ण!</h3>
+                  <p className="text-xs text-slate-600 mt-1 break-all font-mono font-bold">
+                    {downloadPdfModal.fileName}
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  {downloadPdfModal.blobUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const win = window.open(downloadPdfModal.blobUrl, '_blank');
+                        if (win) {
+                          win.addEventListener('load', () => {
+                            try { win.print(); } catch (e) {}
+                          });
+                        }
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Printer className="w-4 h-4" />
+                      <span>Open / Print PDF</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDownloadPdfModal(prev => ({ ...prev, isOpen: false }))}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md transition cursor-pointer"
+                  >
+                    ठीक है (Close)
+                  </button>
+                </div>
+              </>
+            )}
+
+            {downloadPdfModal.step === 'ERROR' && (
+              <>
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                  <XCircle className="w-8 h-8" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-rose-800">PDF डाउनलोड नहीं हो सका</h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    <strong>{downloadPdfModal.applicantName}</strong> ({downloadPdfModal.refNo})
+                  </p>
+                </div>
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-xs font-bold text-rose-800 break-words">
+                  {downloadPdfModal.errorReason}
+                </div>
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  {downloadPdfModal.cert && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadCertPdf(downloadPdfModal.cert, false)}
+                      className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-md transition cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDownloadPdfModal(prev => ({ ...prev, isOpen: false }))}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition cursor-pointer"
+                  >
+                    बंद करें (Close)
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
