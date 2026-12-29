@@ -126,7 +126,21 @@ async function getOrCreateCSCSession(forceFresh = false) {
   await globalPage.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
 
   const homeUrl = 'https://jharsewa.jharkhand.gov.in/';
-  await globalPage.goto(homeUrl, { waitUntil: 'networkidle2', timeout: 30000 });
+  let navResp = null;
+  try {
+    navResp = await globalPage.goto(homeUrl, { waitUntil: 'networkidle2', timeout: 30000 });
+  } catch (navErr) {
+    throw new Error('झारसेवा सर्वर अभी डाउन / अनुपलब्ध है। कृपया कुछ समय बाद पुनः प्रयास करें।');
+  }
+
+  const httpStatus = navResp ? navResp.status() : 0;
+  const pageText = await globalPage.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
+  if (
+    httpStatus >= 500 ||
+    /503|no available server|service unavailable|bad gateway|gateway timeout|server error/i.test(pageText)
+  ) {
+    throw new Error('झारसेवा सर्वर अभी डाउन है (Server Downtime / 503 Service Unavailable)। कृपया कुछ समय बाद पुनः प्रयास करें।');
+  }
 
   await globalPage.evaluate(() => {
     const btns = Array.from(document.querySelectorAll('a, button, input[type="button"]'));
