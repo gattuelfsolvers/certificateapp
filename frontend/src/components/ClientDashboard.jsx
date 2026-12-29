@@ -1378,7 +1378,7 @@ Contact: 7781931880
   };
 
   const handedOverCount = certificates.filter(c => c.handedOver === true).length;
-  const rejectedCount = certificates.filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('REJECTED')).length;
+  const rejectedListCount = certificates.filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('REJECTED')).length;
 
   // Filtered & Sorted List (Newest Entry First / Date Wise Descending)
   const filteredCertificates = certificates
@@ -1999,7 +1999,7 @@ Contact: 7781931880
                 }`}
               >
                 <XCircle className={`w-4 h-4 ${showRejectedPage ? 'text-white' : 'text-rose-600'}`} />
-                <span>{showRejectedPage ? '← Back to Dashboard' : `Rejected (${rejectedCount})`}</span>
+                <span>{showRejectedPage ? '← Back to Dashboard' : `Rejected (${rejectedListCount})`}</span>
               </button>
 
               {/* 2. Sync List Button (Live Jharsewa Sync for Current Filtered List) */}
