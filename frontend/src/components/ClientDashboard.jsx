@@ -1377,15 +1377,22 @@ Contact: 7781931880
         refNo: cert.refNo,
         applicantName: cert.applicantName,
         entryDate: cert.entryDate,
-        inline
-      }, { responseType: 'blob' });
+        inline,
+        asJson: true
+      });
 
-      const contentType = String(res.headers?.['content-type'] || '').toLowerCase();
-      if (!contentType.includes('application/pdf') || !res.data || res.data.size < 100) {
-        throw new Error('Server ne valid PDF file return nahi ki. Kripya Local Backend Engine check/restart karein.');
+      if (!res?.data?.success || !res?.data?.base64Pdf) {
+        throw new Error(res?.data?.error || 'Server ne valid PDF file return nahi ki.');
       }
 
-      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const returnedFileName = res.data.fileName || fileName;
+      const binaryStr = atob(res.data.base64Pdf);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+
+      const blob = new Blob([bytes], { type: 'application/pdf' });
       const headerText = await blob.slice(0, 5).text();
       if (!headerText.startsWith('%PDF')) {
         throw new Error('Download hui file valid PDF nahi hai. Kripya Jharsewa login aur Local Engine check karein.');
@@ -1393,7 +1400,7 @@ Contact: 7781931880
       const blobUrl = URL.createObjectURL(blob);
 
       // Refresh local downloaded list & persist pdfDownloaded flag in Firebase
-      setDownloadedFiles(prev => prev.includes(fileName) ? prev : [...prev, fileName]);
+      setDownloadedFiles(prev => prev.includes(returnedFileName) ? prev : [...prev, returnedFileName]);
       if (!cert.pdfDownloaded) {
         const updatedCert = {
           ...cert,

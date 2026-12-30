@@ -642,10 +642,20 @@ router.post('/download-pdf', async (req, res) => {
       return res.status(404).json({ success: false, error: 'PDF download nahi ho saka. Kripya dubara koshish karein.' });
     }
 
+    // Return PDF as JSON base64 so download managers (e.g. IDM) never hijack the response
+    const pdfBuffer = fs.readFileSync(dlResult.pdfPath);
+    if (req.body && req.body.asJson) {
+      return res.json({
+        success: true,
+        fileName: dlResult.fileName,
+        base64Pdf: pdfBuffer.toString('base64')
+      });
+    }
+
     const disposition = inline ? 'inline' : 'attachment';
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `${disposition}; filename="${dlResult.fileName}"`);
-    return fs.createReadStream(dlResult.pdfPath).pipe(res);
+    return res.send(pdfBuffer);
   } catch (error) {
     console.error('Error in download-pdf endpoint:', error);
     return res.status(500).json({ success: false, error: error.message });
