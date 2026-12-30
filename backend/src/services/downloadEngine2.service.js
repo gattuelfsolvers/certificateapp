@@ -504,6 +504,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
             const outLink = links.find(a => {
               const txt = (a.innerText || a.value || '').toLowerCase().trim();
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
+              if (oc.includes('home.do') || oc.includes('logout') || oc.includes('language=') || oc.includes('propertiesfile') || oc.includes('splitrelateddocument')) return false;
               if (txt.includes('inspection') || oc.includes('inspection')) return false;
               return txt.includes('output') || oc.includes('output');
             });
@@ -521,6 +522,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
             const lrcLink = links.find(a => {
               const txt = (a.innerText || a.value || '').toLowerCase().trim();
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
+              if (oc.includes('home.do') || oc.includes('logout') || oc.includes('language=') || oc.includes('propertiesfile') || oc.includes('splitrelateddocument')) return false;
               if (txt.includes('approval') || oc.includes('approval')) return false;
               return txt.includes('lrc certificate') || oc.includes('lrc certificate');
             });
@@ -560,9 +562,10 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
           const englishLink = links.find(a => {
             const txt = (a.innerText || a.value || '').toLowerCase().replace(/\s+/g, '');
             const oc = (a.getAttribute('onclick') || '').toLowerCase();
-            if (oc.includes('home.do') || oc.includes('logout') || oc.includes('splitrelateddocument')) return false;
+            if (oc.includes('home.do') || oc.includes('logout') || oc.includes('language=') || oc.includes('propertiesfile') || oc.includes('splitrelateddocument')) return false;
             return txt.includes('outputcertificatecentraleng') || oc.includes('outputcertificatecentraleng') ||
-              txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
+              txt.includes('outputcertificateeng') || oc.includes('outputcertificateeng') ||
+              txt.includes('outputeng') || oc.includes('outputeng');
           });
 
           const fallbackLink = englishLink || links.find(a => {
