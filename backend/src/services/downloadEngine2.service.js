@@ -774,15 +774,9 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
 
   await new Promise(r => setTimeout(r, 1000));
 
-  // STEP 15 & 16: Identify Download Location & Open Folder in Windows Explorer
+  // STEP 15 & 16: Keep downloads 100% silent (do NOT auto-open Windows Explorer or PDF)
   console.log(`[Step 15/16] Identified PDF file location: ${downloadedFilePath}`);
-  console.log(`[Step 16/16] Opening downloaded file folder location in Windows Explorer...`);
-  
-  try {
-    exec(`explorer.exe /select,"${downloadedFilePath}"`);
-  } catch (expErr) {
-    console.warn(`Explorer launch note: ${expErr.message}`);
-  }
+  console.log(`[Step 16/16] PDF saved silently (Explorer auto-open disabled).`);
 
   // Dispatch via WhatsApp as well
   let waResult = { success: false };

@@ -177,6 +177,23 @@ async function processQueueItem(certId, certData) {
 
     // 5. Send automated WhatsApp message to applicant if mobile is present, status ACTUALLY changed, AND autoStatusWhatsApp is enabled
     const hasStatusChanged = String(newStatus).trim().toUpperCase() !== String(oldStatus).trim().toUpperCase();
+    // Silent background auto-download when a certificate becomes DELIVERED
+    if (hasStatusChanged && String(newStatus).toUpperCase().includes('DELIVERED')) {
+      setTimeout(async () => {
+        try {
+          const { downloadCertificateByType } = require('../engines/certDownload.engine');
+          console.log(`📥 [SilentAutoDownload] Downloading DELIVERED PDF in background: ${certData.refNo}`);
+          await downloadCertificateByType({
+            refNo: certData.refNo,
+            applicantName: certData.applicantName,
+            entryDate: certData.entryDate
+          });
+          console.log(`✅ [SilentAutoDownload] Background PDF ready: ${certData.refNo}`);
+        } catch (dlErr) {
+          console.warn(`⚠️ [SilentAutoDownload] Skipped ${certData.refNo}:`, dlErr.message);
+        }
+      }, 5000);
+    }
     if (certData.mobile && !hasStatusChanged) {
       console.log(`ℹ️ [FirebaseQueue] Status unchanged (${oldStatus} -> ${newStatus}) for ${certData.refNo}. Skipping auto WhatsApp.`);
     }
