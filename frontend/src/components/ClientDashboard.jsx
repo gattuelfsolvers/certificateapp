@@ -166,6 +166,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [showRejectedPage, setShowRejectedPage] = useState(false);
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
   const [downloadedFiles, setDownloadedFiles] = useState([]);
+  const [isDownloadEngineOnline, setIsDownloadEngineOnline] = useState(false);
   const [autoDlStatus, setAutoDlStatus] = useState({ activeRefNo: null, queuedRefNos: [] });
   const [downloadPdfModal, setDownloadPdfModal] = useState({
     isOpen: false,
@@ -1352,20 +1353,23 @@ Contact: 7781931880
       try {
         const res = await axios.get('http://localhost:5000/api/certificates/auto-download-status');
         if (res?.data?.success) {
+          setIsDownloadEngineOnline(true);
           setAutoDlStatus({
             activeRefNo: res.data.activeRefNo || null,
             queuedRefNos: Array.isArray(res.data.queuedRefNos) ? res.data.queuedRefNos : []
           });
         }
         refreshDownloadedFiles();
-      } catch (e) {}
+      } catch (e) {
+        setIsDownloadEngineOnline(false);
+      }
     }, 3000);
     return () => clearInterval(poll);
   }, []);
 
   // Automatically enqueue all existing DELIVERED certificates (not yet downloaded) strictly AFTER local engine is confirmed online
   useEffect(() => {
-    if (!isLocalEngineOnline) return;
+    if (!isDownloadEngineOnline) return;
     if (!certificates || certificates.length === 0) return;
     const missingDelivered = certificates
       .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !isCertDownloaded(c))
@@ -1377,7 +1381,7 @@ Contact: 7781931880
       .map(c => ({ refNo: c.refNo, applicantName: c.applicantName, entryDate: c.entryDate }));
     if (missingDelivered.length === 0) return;
     axios.post('http://localhost:5000/api/certificates/enqueue-auto-downloads', { items: missingDelivered }).catch(() => null);
-  }, [isLocalEngineOnline, certificates.length, downloadedFiles.length]);
+  }, [isDownloadEngineOnline, certificates.length, downloadedFiles.length]);
 
   const isCertDownloaded = (cert) => {
     if (!cert) return false;
