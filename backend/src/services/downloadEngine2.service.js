@@ -538,10 +538,10 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
             const engLink = links.find(a => {
               const txt = (a.innerText || a.value || '').toLowerCase().replace(/\s+/g, '');
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
+              if (oc.includes('home.do') || oc.includes('logout') || oc.includes('language=') || oc.includes('propertiesfile') || oc.includes('splitrelateddocument')) return false;
               return txt.includes('outputcertificatecentraleng') || oc.includes('outputcertificatecentraleng') ||
                 txt.includes('outputcertificateeng') || oc.includes('outputcertificateeng') ||
-                txt.includes('outputeng') || oc.includes('outputeng') ||
-                txt.includes('english');
+                txt.includes('outputeng') || oc.includes('outputeng');
             });
             if (engLink) return trigger(engLink);
 
