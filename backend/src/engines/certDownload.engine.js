@@ -89,10 +89,10 @@ async function downloadCertificateByType(cert = {}) {
   const downloadsDir = path.join(__dirname, '../../public/downloads');
   if (!fs.existsSync(downloadsDir)) fs.mkdirSync(downloadsDir, { recursive: true });
 
-  const fileName = buildSafeFileName(cert.applicantName, refNo);
+  const fileName = `${refNo.replace(/[\\/:*?"<>|]+/g, '_')}.pdf`;
   const targetPath = path.join(downloadsDir, fileName);
 
-  // Return cached file immediately if it already exists and is a valid PDF
+  // Return cached original file immediately if it already exists and is a valid PDF
   if (fs.existsSync(targetPath) && fs.statSync(targetPath).size > 100) {
     return {
       success: true,
@@ -115,27 +115,25 @@ async function downloadCertificateByType(cert = {}) {
 
   const sourcePath = result && (result.pdfPath || result.filePath || result.path);
   if (sourcePath && fs.existsSync(sourcePath)) {
-    fs.copyFileSync(sourcePath, targetPath);
     return {
       success: true,
       cached: false,
       category,
-      fileName,
-      pdfPath: targetPath
+      fileName: path.basename(sourcePath),
+      pdfPath: sourcePath
     };
   }
 
-  // Fallback: match by serial number inside downloadsDir
+  // Fallback: match by serial number inside downloadsDir (no duplicate copy)
   const numPart = refNo.split('/').pop();
   const found = fs.readdirSync(downloadsDir).find(f => f.toLowerCase().endsWith('.pdf') && f.includes(numPart));
   if (found) {
-    fs.copyFileSync(path.join(downloadsDir, found), targetPath);
     return {
       success: true,
       cached: false,
       category,
-      fileName,
-      pdfPath: targetPath
+      fileName: found,
+      pdfPath: path.join(downloadsDir, found)
     };
   }
 
