@@ -629,43 +629,23 @@ router.post('/:id/send-pdf', async (req, res) => {
 // 8.1 Direct Download English Certificate PDF (named ApplicantName_RefNo.pdf)
 router.post('/download-pdf', async (req, res) => {
   try {
-    const path = require('path');
     const fs = require('fs');
     const { refNo, applicantName, entryDate, inline } = req.body || {};
     if (!refNo) {
       return res.status(400).json({ success: false, error: 'refNo is required' });
     }
 
-    const safeApplicant = String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
-    const safeRef = String(refNo).trim().replace(/[\\/:*?"<>|]+/g, '_');
-    const fileName = `${safeApplicant}_${safeRef}.pdf`;
-    const downloadsDir = path.join(__dirname, '../../public/downloads');
-    if (!fs.existsSync(downloadsDir)) fs.mkdirSync(downloadsDir, { recursive: true });
-    const targetPath = path.join(downloadsDir, fileName);
+    const { downloadCertificateByType } = require('../engines/certDownload.engine');
+    const dlResult = await downloadCertificateByType({ refNo, applicantName, entryDate });
 
-    // If not already cached locally, download English PDF from Jharsewa via existing engine
-    if (!fs.existsSync(targetPath)) {
-      const { downloadCertificatePDF2 } = require('../services/downloadEngine2.service');
-      const result = await downloadCertificatePDF2({ refNo, applicantName, entryDate }, null);
-      const sourcePath = result && (result.pdfPath || result.filePath || result.path);
-      if (sourcePath && fs.existsSync(sourcePath)) {
-        fs.copyFileSync(sourcePath, targetPath);
-      } else {
-        // Fallback: look for any PDF containing the ref number tail
-        const numPart = safeRef.split('_').pop();
-        const found = fs.readdirSync(downloadsDir).find(f => f.endsWith('.pdf') && f.includes(numPart));
-        if (found) {
-          fs.copyFileSync(path.join(downloadsDir, found), targetPath);
-        } else {
-          return res.status(404).json({ success: false, error: 'PDF download nahi ho saka. Kripya dubara koshish karein.' });
-        }
-      }
+    if (!dlResult || !dlResult.pdfPath || !fs.existsSync(dlResult.pdfPath)) {
+      return res.status(404).json({ success: false, error: 'PDF download nahi ho saka. Kripya dubara koshish karein.' });
     }
 
     const disposition = inline ? 'inline' : 'attachment';
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `${disposition}; filename="${fileName}"`);
-    return fs.createReadStream(targetPath).pipe(res);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${dlResult.fileName}"`);
+    return fs.createReadStream(dlResult.pdfPath).pipe(res);
   } catch (error) {
     console.error('Error in download-pdf endpoint:', error);
     return res.status(500).json({ success: false, error: error.message });

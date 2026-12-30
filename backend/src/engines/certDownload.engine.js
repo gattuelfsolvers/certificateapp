@@ -1,0 +1,150 @@
+const path = require('path');
+const fs = require('fs');
+const { downloadCertificatePDF2 } = require('../services/downloadEngine2.service');
+
+/**
+ * Certificate-Type Dedicated Download Engine
+ *
+ * Different Jharsewa certificate types show different document link names
+ * inside the "Related Documents" dialog:
+ *  - Caste (JHCSC / JHCST / JHCBC / JHCOB): OutputCertificatecentralEng / OutputCertificateEng
+ *  - Income (JHIC): outputcertificateEng / OutputCertificateEng / Income
+ *  - Residential (JHLRCO / JHRES): outputcertificateEng / LocalResident / Residential
+ *  - Others (JHEWS / JHMC / etc.): fallback to generic English output certificate
+ */
+
+function detectCertCategory(refNo = '') {
+  const r = String(refNo).toUpperCase().trim();
+  if (r.startsWith('JHIC')) return 'INCOME';
+  if (r.startsWith('JHLRCO') || r.startsWith('JHRES')) return 'RESIDENTIAL';
+  if (r.startsWith('JHCBC') || r.startsWith('JHCSC') || r.startsWith('JHCST') || r.startsWith('JHCOB')) return 'CASTE';
+  if (r.startsWith('JHEWS')) return 'EWS';
+  if (r.startsWith('JHMC')) return 'MARRIAGE';
+  return 'GENERAL';
+}
+
+const DOWNLOAD_LINK_PRIORITIES = {
+  INCOME: [
+    'outputcertificateeng',
+    'outputcertificate',
+    'incomecertificate',
+    'english',
+    'certificate'
+  ],
+  CASTE: [
+    'outputcertificatecentraleng',
+    'outputcertificateeng',
+    'outputcertificate',
+    'castecertificate',
+    'english',
+    'certificate'
+  ],
+  RESIDENTIAL: [
+    'outputcertificateeng',
+    'localresident',
+    'residentialcertificate',
+    'outputcertificate',
+    'english',
+    'certificate'
+  ],
+  EWS: [
+    'outputcertificateeng',
+    'ewscertificate',
+    'outputcertificate',
+    'english',
+    'certificate'
+  ],
+  MARRIAGE: [
+    'outputcertificateeng',
+    'marriagecertificate',
+    'outputcertificate',
+    'english',
+    'certificate'
+  ],
+  GENERAL: [
+    'outputcertificatecentraleng',
+    'outputcertificateeng',
+    'outputcertificate',
+    'english',
+    'certificate'
+  ]
+};
+
+function buildSafeFileName(applicantName, refNo) {
+  const safeApplicant = String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  const safeRef = String(refNo || '').trim().replace(/[\\/:*?"<>|]+/g, '_');
+  return `${safeApplicant}_${safeRef}.pdf`;
+}
+
+/**
+ * Main entry point to download an English certificate PDF using the
+ * certificate-type-specific strategy.
+ */
+async function downloadCertificateByType(cert = {}) {
+  const refNo = String(cert.refNo || '').trim().toUpperCase();
+  if (!refNo) throw new Error('Certificate refNo is required.');
+
+  const category = detectCertCategory(refNo);
+  const priorities = DOWNLOAD_LINK_PRIORITIES[category] || DOWNLOAD_LINK_PRIORITIES.GENERAL;
+  const downloadsDir = path.join(__dirname, '../../public/downloads');
+  if (!fs.existsSync(downloadsDir)) fs.mkdirSync(downloadsDir, { recursive: true });
+
+  const fileName = buildSafeFileName(cert.applicantName, refNo);
+  const targetPath = path.join(downloadsDir, fileName);
+
+  // Return cached file immediately if it already exists and is a valid PDF
+  if (fs.existsSync(targetPath) && fs.statSync(targetPath).size > 100) {
+    return {
+      success: true,
+      cached: true,
+      category,
+      fileName,
+      pdfPath: targetPath
+    };
+  }
+
+  console.log(`🚀 [CertDownloadEngine] Category=${category} | Ref=${refNo} | LinkPriorities=${priorities.join(', ')}`);
+
+  // Invoke core download engine with category metadata attached
+  const result = await downloadCertificatePDF2({
+    ...cert,
+    refNo,
+    _downloadCategory: category,
+    _linkPriorities: priorities
+  }, null);
+
+  const sourcePath = result && (result.pdfPath || result.filePath || result.path);
+  if (sourcePath && fs.existsSync(sourcePath)) {
+    fs.copyFileSync(sourcePath, targetPath);
+    return {
+      success: true,
+      cached: false,
+      category,
+      fileName,
+      pdfPath: targetPath
+    };
+  }
+
+  // Fallback: match by serial number inside downloadsDir
+  const numPart = refNo.split('/').pop();
+  const found = fs.readdirSync(downloadsDir).find(f => f.toLowerCase().endsWith('.pdf') && f.includes(numPart));
+  if (found) {
+    fs.copyFileSync(path.join(downloadsDir, found), targetPath);
+    return {
+      success: true,
+      cached: false,
+      category,
+      fileName,
+      pdfPath: targetPath
+    };
+  }
+
+  throw new Error(`[${category}] PDF download nahi ho saka (${refNo}). Kripya dubara koshish karein.`);
+}
+
+module.exports = {
+  detectCertCategory,
+  DOWNLOAD_LINK_PRIORITIES,
+  buildSafeFileName,
+  downloadCertificateByType
+};
