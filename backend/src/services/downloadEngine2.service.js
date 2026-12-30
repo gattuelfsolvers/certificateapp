@@ -94,8 +94,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
     if (subMenu) subMenu.click();
   }).catch(() => null);
 
-  console.log(`   --> ⏳ Waiting 3s for portal page load...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s for portal page load...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // STEP 2: Verify Date Range (DD/MM/YYYY) smartly & patiently from populated DOM
   console.log(`[Step 2/16] Patiently reading populated Date Range from portal...`);
@@ -167,8 +167,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
     }, pastDateStr, todayStr);
   }
 
-  console.log(`   --> ⏳ Waiting 3s after Date Range evaluation...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s after Date Range evaluation...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // STEP 3: Click Get Data & Wait for complete table load
   console.log(`[Step 3/16] Clicking 'Get Data' & waiting for table list to load completely...`);
@@ -186,8 +186,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
     return rows.length > 0 && isProcessingHidden;
   }, { timeout: 20000 }).catch(() => null);
 
-  console.log(`   --> ⏳ Waiting 3s after Get Data table load...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s after Get Data table load...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // STEP 4: Search bar serial-number-only filter (e.g. 594677)
   console.log(`[Step 4/16] Entering Serial Number '${serialNo}' into DataTable Search bar...`);
@@ -212,8 +212,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
     return isProcHidden && found;
   }, { timeout: 15000 }, serialNo, fullRefNo).then(() => true).catch(() => false);
 
-  console.log(`   --> ⏳ Waiting 3s after Search Bar redraw...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s after Search Bar redraw...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // STEP 5: Search & Click Delivered Link in Current Status Column
   console.log(`[Step 5/16] Locating row for Serial '${serialNo}' & clicking 'Delivered'...`);
@@ -240,8 +240,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   console.log(`[Step 6/16] Patiently waiting for 'Status of Application' modal & iFrame network load...`);
   
   // Initial buffer for server network request
-  console.log(`   --> ⏳ Waiting 3s for Modal AJAX network response...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s for Modal AJAX network response...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // Patiently wait for iframe element to appear in DOM
   await page.waitForFunction(() => {
@@ -251,8 +251,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   }, { timeout: 20000 }).catch(() => null);
 
   // Buffer for iframe content rendering
-  console.log(`   --> ⏳ Waiting 3s for iFrame rendering...`);
-  await new Promise(r => setTimeout(r, 3000));
+  console.log(`   --> ⏳ Waiting 1.2s for iFrame rendering...`);
+  await new Promise(r => setTimeout(r, 1200));
 
   // STEP 7: DOUBLE VERIFICATION GUARD - Patient Frame-aware Application Reference Number Match
   console.log(`[Step 7/16] 🛡️ Running Patient Double Verification Guard across iFrames...`);
@@ -612,7 +612,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   console.log(`   --> 🌐 Scanning all open browser popup windows for Output Certificate download link...`);
   await new Promise(r => setTimeout(r, 2000));
   try {
-    for (let popupAttempt = 1; popupAttempt <= 6; popupAttempt++) {
+    for (let popupAttempt = 1; popupAttempt <= 2; popupAttempt++) {
       const allPages = await browser.pages();
       let clickedAny = false;
 
