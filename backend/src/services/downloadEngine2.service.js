@@ -487,7 +487,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
               const txt = (a.innerText || a.value || '').toLowerCase().trim();
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
               if (oc.includes('home.do') || oc.includes('logout') || oc.includes('viewuploadeddoc') || oc.includes('splitrelateddocument')) return false;
-              return txt.includes('income certificate') || oc.includes('displayfeedback');
+              if (txt === 'feedback' || txt.includes('acknowledgement') || txt.includes('acknowlegement')) return false;
+              return txt.includes('income certificate') || (oc.includes('displayfeedback') && !txt.includes('feedback'));
             });
             if (incLink) {
               try { incLink.click(); } catch (e) { return trigger(incLink); }
@@ -600,7 +601,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   }
 
   // 9c. Popup Window Listener for non-income certificates
-  if (prefix.toUpperCase() !== 'JHIC') {
+  if (!String(cert.refNo || '').toUpperCase().startsWith('JHIC')) {
   console.log(`   --> 🌐 Scanning all open browser popup windows for Output Certificate download link...`);
   await new Promise(r => setTimeout(r, 2000));
   try {
