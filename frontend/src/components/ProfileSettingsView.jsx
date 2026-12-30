@@ -412,18 +412,10 @@ export default function ProfileSettingsView({ clientData, showToast }) {
     }
 
     try {
-      let res;
-      try {
-        res = await axios.post('http://localhost:5000/api/settings/validate-jharsewa', {
-          username: jharsewaCreds.userId.trim(),
-          password: jharsewaCreds.password.trim()
-        }, { timeout: 120000 }); // 2 minutes timeout
-      } catch (errLocal) {
-        res = await axios.post('/api/settings/validate-jharsewa', {
-          username: jharsewaCreds.userId.trim(),
-          password: jharsewaCreds.password.trim()
-        }, { timeout: 120000 });
-      }
+      const res = await axios.post('http://localhost:5000/api/settings/validate-jharsewa', {
+        username: jharsewaCreds.userId.trim(),
+        password: jharsewaCreds.password.trim()
+      }, { timeout: 120000 }); // 2 minutes timeout
 
       if (res.data && res.data.success) {
         const opName = res.data.operatorName || 'Authorized VLE Operator';
