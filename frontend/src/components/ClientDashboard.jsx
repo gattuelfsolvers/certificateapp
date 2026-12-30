@@ -1352,13 +1352,12 @@ Contact: 7781931880
       try {
         const res = await axios.get('http://localhost:5000/api/certificates/auto-download-status');
         if (res?.data?.success) {
-          const prevActive = autoDlStatus.activeRefNo;
           setAutoDlStatus({
             activeRefNo: res.data.activeRefNo || null,
             queuedRefNos: Array.isArray(res.data.queuedRefNos) ? res.data.queuedRefNos : []
           });
-          if (prevActive && !res.data.activeRefNo) refreshDownloadedFiles();
         }
+        refreshDownloadedFiles();
       } catch (e) {}
     }, 3000);
     return () => clearInterval(poll);
