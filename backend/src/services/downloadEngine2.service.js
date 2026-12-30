@@ -531,23 +531,27 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
           }
 
           // ----------------------------------------------------
-          // ENGINE 4: JHCBC / JHCOB / JHCSC / JHCST / JHEWS (Caste & Category Certificates) Engine
+          // ENGINE 4: JHCBC / JHCOB / JHOBCH / JHCSC / JHCST / JHEWS (Caste & Category Certificates) Engine
           // ----------------------------------------------------
-          if (['JHCBC', 'JHCOB', 'JHCSC', 'JHCST', 'JHEWS', 'EWS'].includes(pUpper)) {
-            // Prioritize Central English Output Certificate (e.g. OutputCertificatecentralEng), then standard English
+          if (['JHCBC', 'JHCOB', 'JHOBCH', 'JHCSC', 'JHCST', 'JHEWS', 'EWS'].includes(pUpper)) {
+            // Prioritize Central English Output Certificate, then standard OutputCertificateEng, then OutputEng (SDO/DC OBC)
             const engLink = links.find(a => {
               const txt = (a.innerText || a.value || '').toLowerCase().replace(/\s+/g, '');
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
               return txt.includes('outputcertificatecentraleng') || oc.includes('outputcertificatecentraleng') ||
-                txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
+                txt.includes('outputcertificateeng') || oc.includes('outputcertificateeng') ||
+                txt.includes('outputeng') || oc.includes('outputeng') ||
+                txt.includes('english');
             });
             if (engLink) return trigger(engLink);
 
-            // Fallback via splitRelatedDocument targeting OutputCertificatecentralEng / outputcertificateEng
+            // Fallback via splitRelatedDocument targeting OutputCertificatecentralEng / outputcertificateEng / OutputEng
             const splitCentral = triggerSplitDoc('OutputCertificatecentralEng', null);
             if (splitCentral) return splitCentral;
             const splitRes = triggerSplitDoc('outputcertificateEng', null);
             if (splitRes) return splitRes;
+            const splitObc = triggerSplitDoc('OutputEng', null);
+            if (splitObc) return splitObc;
           }
 
           // ----------------------------------------------------
