@@ -1367,7 +1367,7 @@ Contact: 7781931880
   useEffect(() => {
     if (!certificates || certificates.length === 0) return;
     const missingDelivered = certificates
-      .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !c.handedOver && !isCertDownloaded(c))
+      .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !isCertDownloaded(c))
       .map(c => ({ refNo: c.refNo, applicantName: c.applicantName, entryDate: c.entryDate }));
     if (missingDelivered.length === 0) return;
     axios.post('http://localhost:5000/api/certificates/enqueue-auto-downloads', { items: missingDelivered }).catch(() => null);
