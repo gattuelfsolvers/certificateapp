@@ -2317,13 +2317,23 @@ Contact: 7781931880
                               </>
                             )}
 
-                            {/* 2.5 Print (For Delivered: instantly opens cached PDF for print; otherwise Print Receipt) */}
+                            {/* 2.5 Print (For Delivered: opens cached PDF via blob URL to bypass IDM; otherwise Print Receipt) */}
                             <button
-                              onClick={() => {
+                              onClick={async () => {
                                 if (cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED')) {
                                   if (isCertDownloaded(cert)) {
-                                    const url = `http://localhost:5000/api/certificates/view-pdf?refNo=${encodeURIComponent(cert.refNo || '')}&applicantName=${encodeURIComponent(cert.applicantName || '')}`;
-                                    window.open(url, '_blank');
+                                    try {
+                                      const url = `http://localhost:5000/api/certificates/view-pdf?asJson=true&refNo=${encodeURIComponent(cert.refNo || '')}&applicantName=${encodeURIComponent(cert.applicantName || '')}`;
+                                      const res = await axios.get(url);
+                                      if (!res?.data?.success || !res?.data?.base64Pdf) throw new Error('PDF not found');
+                                      const bin = atob(res.data.base64Pdf);
+                                      const bytes = new Uint8Array(bin.length);
+                                      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                                      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+                                      window.open(blobUrl, '_blank');
+                                    } catch (e) {
+                                      handleDownloadCertPdf(cert, true);
+                                    }
                                   } else {
                                     handleDownloadCertPdf(cert, true);
                                   }

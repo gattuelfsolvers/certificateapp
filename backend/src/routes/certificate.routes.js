@@ -195,9 +195,18 @@ router.get('/view-pdf', (req, res) => {
       return res.status(404).send('PDF not found locally. Please click Download first.');
     }
 
+    const pdfBuffer = fs.readFileSync(targetPath);
+    if (req.query && req.query.asJson === 'true') {
+      return res.json({
+        success: true,
+        fileName: path.basename(targetPath),
+        base64Pdf: pdfBuffer.toString('base64')
+      });
+    }
+
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${path.basename(targetPath)}"`);
-    return fs.createReadStream(targetPath).pipe(res);
+    return res.send(pdfBuffer);
   } catch (err) {
     return res.status(500).send(err.message);
   }
