@@ -487,9 +487,12 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
               const txt = (a.innerText || a.value || '').toLowerCase().trim();
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
               if (oc.includes('home.do') || oc.includes('logout') || oc.includes('viewuploadeddoc') || oc.includes('splitrelateddocument')) return false;
-              return txt.includes('income certificate') || txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('displayfeedback') || oc.includes('outputcertificate');
+              return txt.includes('income certificate') || oc.includes('displayfeedback');
             });
-            if (incLink) return trigger(incLink);
+            if (incLink) {
+              try { incLink.click(); } catch (e) { return trigger(incLink); }
+              return { onclick: incLink.getAttribute('onclick') || '', text: (incLink.innerText || incLink.value || '').trim() };
+            }
           }
 
           // ----------------------------------------------------
