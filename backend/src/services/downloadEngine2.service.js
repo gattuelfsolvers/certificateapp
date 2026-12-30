@@ -666,6 +666,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   } catch (popupErr) {
     console.warn('⚠️ Popup scanner encountered minor notice:', popupErr.message);
   }
+  }
 
   // Helper to record file lists with timestamps
   const getDirFiles = (dirPath) => {
@@ -684,8 +685,6 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
       return [];
     }
   };
-
-  }
 
   // STEP 10 & 11: Wait for PDF Download Completion Patiently
   console.log(`[Step 10/16] Document link clicked! Waiting for PDF download completion...`);
