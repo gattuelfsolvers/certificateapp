@@ -87,6 +87,17 @@ async function cleanGreenCaptchaImage(buffer) {
  */
 async function getOrCreateCSCSession(forceFresh = false) {
   const now = Date.now();
+  // Single-flight login guard: if another call is already creating a login session, wait for it instead of killing globalPage
+  if (global.__cscLoginInProgressPromise) {
+    console.log('⏳ [CSCSession] Another login is already in progress — waiting to share session...');
+    try {
+      await global.__cscLoginInProgressPromise;
+      if (globalBrowser && globalPage) {
+        return { browser: globalBrowser, page: globalPage, reused: true };
+      }
+    } catch (waitErr) {}
+  }
+
   if (!forceFresh && globalBrowser && globalPage && (now - lastSessionTime < SESSION_TIMEOUT_MS)) {
     try {
       const isAlive = await globalPage.evaluate(() => {
