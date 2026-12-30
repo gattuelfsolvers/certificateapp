@@ -25,9 +25,9 @@ function detectCertCategory(refNo = '') {
 
 const DOWNLOAD_LINK_PRIORITIES = {
   INCOME: [
+    'incomecertificate',
     'outputcertificateeng',
     'outputcertificate',
-    'incomecertificate',
     'english',
     'certificate'
   ],
