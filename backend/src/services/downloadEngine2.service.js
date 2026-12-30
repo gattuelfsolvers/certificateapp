@@ -600,6 +600,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   }
 
   // 9c. Popup Window Listener for non-income certificates
+  if (prefix.toUpperCase() !== 'JHIC') {
   console.log(`   --> 🌐 Scanning all open browser popup windows for Output Certificate download link...`);
   await new Promise(r => setTimeout(r, 2000));
   try {
@@ -682,6 +683,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
       return [];
     }
   };
+
+  }
 
   // STEP 10 & 11: Wait for PDF Download Completion Patiently
   console.log(`[Step 10/16] Document link clicked! Waiting for PDF download completion...`);
