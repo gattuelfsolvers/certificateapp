@@ -1363,8 +1363,9 @@ Contact: 7781931880
     return () => clearInterval(poll);
   }, []);
 
-  // Automatically enqueue all existing DELIVERED certificates (not yet downloaded) for silent background download
+  // Automatically enqueue all existing DELIVERED certificates (not yet downloaded) strictly AFTER local engine is confirmed online
   useEffect(() => {
+    if (!isLocalEngineOnline) return;
     if (!certificates || certificates.length === 0) return;
     const missingDelivered = certificates
       .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !isCertDownloaded(c))
@@ -1376,7 +1377,7 @@ Contact: 7781931880
       .map(c => ({ refNo: c.refNo, applicantName: c.applicantName, entryDate: c.entryDate }));
     if (missingDelivered.length === 0) return;
     axios.post('http://localhost:5000/api/certificates/enqueue-auto-downloads', { items: missingDelivered }).catch(() => null);
-  }, [certificates.length, downloadedFiles.length]);
+  }, [isLocalEngineOnline, certificates.length, downloadedFiles.length]);
 
   const isCertDownloaded = (cert) => {
     if (!cert) return false;
