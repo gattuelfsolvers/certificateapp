@@ -166,6 +166,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [showRejectedPage, setShowRejectedPage] = useState(false);
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
   const [downloadedFiles, setDownloadedFiles] = useState([]);
+  const [autoDlStatus, setAutoDlStatus] = useState({ activeRefNo: null, queuedRefNos: [] });
   const [downloadPdfModal, setDownloadPdfModal] = useState({
     isOpen: false,
     step: 'DOWNLOADING', // 'DOWNLOADING' | 'SUCCESS' | 'ERROR'
@@ -1347,6 +1348,20 @@ Contact: 7781931880
 
   useEffect(() => {
     refreshDownloadedFiles();
+    const poll = setInterval(async () => {
+      try {
+        const res = await axios.get('http://localhost:5000/api/certificates/auto-download-status');
+        if (res?.data?.success) {
+          const prevActive = autoDlStatus.activeRefNo;
+          setAutoDlStatus({
+            activeRefNo: res.data.activeRefNo || null,
+            queuedRefNos: Array.isArray(res.data.queuedRefNos) ? res.data.queuedRefNos : []
+          });
+          if (prevActive && !res.data.activeRefNo) refreshDownloadedFiles();
+        }
+      } catch (e) {}
+    }, 3000);
+    return () => clearInterval(poll);
   }, []);
 
   const isCertDownloaded = (cert) => {
@@ -2276,23 +2291,45 @@ Contact: 7781931880
                                   </span>
                                 </button>
 
-                                {/* Delivered: Download Button (shows Tick once downloaded) */}
-                                <button
-                                  type="button"
-                                  onClick={() => handleDownloadCertPdf(cert, false)}
-                                  title={isCertDownloaded(cert) ? `Already Downloaded (${cert.pdfFileName || cert.refNo}) — Click to re-download` : 'Download English Certificate PDF'}
-                                  className={`p-2 rounded-xl border transition shadow-xs ${
-                                    isCertDownloaded(cert)
-                                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
-                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
-                                  }`}
-                                >
-                                  {isCertDownloaded(cert) ? (
-                                    <CheckCircle2 className="w-4 h-4 text-white" />
-                                  ) : (
-                                    <Download className="w-4 h-4" />
-                                  )}
-                                </button>
+                                {/* Delivered: Download Button (shows Spinner when background-downloading, Tick once downloaded) */}
+                                {(() => {
+                                  const refUpper = String(cert.refNo || '').toUpperCase().trim();
+                                  const isBgDownloading = autoDlStatus.activeRefNo === refUpper;
+                                  const isBgQueued = autoDlStatus.queuedRefNos.includes(refUpper);
+                                  const isDone = isCertDownloaded(cert);
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadCertPdf(cert, false)}
+                                      title={
+                                        isBgDownloading
+                                          ? 'Background mein PDF download ho raha hai...'
+                                          : isBgQueued
+                                          ? 'Background download queue mein hai...'
+                                          : isDone
+                                          ? `Already Downloaded (${cert.pdfFileName || cert.refNo}) — Click to re-download`
+                                          : 'Download English Certificate PDF'
+                                      }
+                                      className={`p-2 rounded-xl border transition shadow-xs ${
+                                        isBgDownloading
+                                          ? 'bg-sky-100 text-sky-700 border-sky-300 animate-pulse'
+                                          : isBgQueued
+                                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                          : isDone
+                                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                      }`}
+                                    >
+                                      {isBgDownloading ? (
+                                        <RefreshCw className="w-4 h-4 animate-spin text-sky-600" />
+                                      ) : isDone ? (
+                                        <CheckCircle2 className="w-4 h-4 text-white" />
+                                      ) : (
+                                        <Download className="w-4 h-4" />
+                                      )}
+                                    </button>
+                                  );
+                                })()}
                               </>
                             ) : (
                               <>

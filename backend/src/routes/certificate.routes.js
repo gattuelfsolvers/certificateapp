@@ -152,6 +152,15 @@ router.get('/', async (req, res) => {
 });
 
 // 2. Get single certificate by ID
+// 8.2b Live status of background silent auto-downloader (must be BEFORE /:id)
+router.get('/auto-download-status', (req, res) => {
+  return res.json({
+    success: true,
+    activeRefNo: global.__activeAutoDownloadRef || null,
+    queuedRefNos: (global.__pendingAutoDownloads || []).map(d => d.refNo)
+  });
+});
+
 // 8.2 List all locally cached PDF files in backend/public/downloads (must be BEFORE /:id)
 router.get('/downloaded-list', (req, res) => {
   try {

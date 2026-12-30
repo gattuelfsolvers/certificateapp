@@ -197,6 +197,7 @@ async function processQueueItem(certId, certData) {
 
           const nextCert = global.__pendingAutoDownloads.shift();
           global.__isAutoDownloading = true;
+          global.__activeAutoDownloadRef = nextCert.refNo;
           try {
             const { downloadCertificateByType } = require('../engines/certDownload.engine');
             console.log(`📥 [SilentAutoDownload] Idle detected — silently downloading: ${nextCert.refNo}`);
@@ -206,6 +207,7 @@ async function processQueueItem(certId, certData) {
             console.warn(`⚠️ [SilentAutoDownload] Skipped ${nextCert.refNo}:`, dlErr.message);
           } finally {
             global.__isAutoDownloading = false;
+            global.__activeAutoDownloadRef = null;
           }
         }, 5000);
       }
