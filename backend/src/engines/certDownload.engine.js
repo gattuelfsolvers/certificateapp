@@ -106,15 +106,26 @@ async function downloadCertificateByType(cert = {}) {
     };
   }
 
+  // Global single-Chrome mutex lock: prevent simultaneous logins from killing the Jharsewa session
+  if (global.__cscDownloadLock) {
+    throw new Error('Ek download already chal raha hai, kripya uske complete hone ka intezaar karein.');
+  }
+
   console.log(`🚀 [CertDownloadEngine] Category=${category} | Ref=${refNo} | LinkPriorities=${priorities.join(', ')}`);
 
-  // Invoke core download engine with category metadata attached
-  const result = await downloadCertificatePDF2({
-    ...cert,
-    refNo,
-    _downloadCategory: category,
-    _linkPriorities: priorities
-  }, null);
+  global.__cscDownloadLock = true;
+  let result = null;
+  try {
+    // Invoke core download engine with category metadata attached
+    result = await downloadCertificatePDF2({
+      ...cert,
+      refNo,
+      _downloadCategory: category,
+      _linkPriorities: priorities
+    }, null);
+  } finally {
+    global.__cscDownloadLock = false;
+  }
 
   const sourcePath = result && (result.pdfPath || result.filePath || result.path);
   if (sourcePath && fs.existsSync(sourcePath)) {

@@ -1368,6 +1368,11 @@ Contact: 7781931880
     if (!certificates || certificates.length === 0) return;
     const missingDelivered = certificates
       .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !isCertDownloaded(c))
+      .sort((a, b) => {
+        const dateA = a.entryDate ? new Date(a.entryDate).getTime() : 0;
+        const dateB = b.entryDate ? new Date(b.entryDate).getTime() : 0;
+        return dateB - dateA;
+      })
       .map(c => ({ refNo: c.refNo, applicantName: c.applicantName, entryDate: c.entryDate }));
     if (missingDelivered.length === 0) return;
     axios.post('http://localhost:5000/api/certificates/enqueue-auto-downloads', { items: missingDelivered }).catch(() => null);
