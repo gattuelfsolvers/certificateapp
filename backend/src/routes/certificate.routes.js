@@ -204,7 +204,10 @@ router.post('/enqueue-auto-downloads', (req, res) => {
         try {
           const { downloadCertificateByType } = require('../engines/certDownload.engine');
           console.log(`📥 [SilentAutoDownload] Downloading existing DELIVERED PDF: ${nextCert.refNo}`);
-          await downloadCertificateByType(nextCert);
+          await Promise.race([
+            downloadCertificateByType(nextCert),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Auto-download timed out (75s)')), 75000))
+          ]);
           console.log(`✅ [SilentAutoDownload] Ready in background: ${nextCert.refNo}`);
         } catch (dlErr) {
           console.warn(`⚠️ [SilentAutoDownload] Skipped ${nextCert.refNo}:`, dlErr.message);
