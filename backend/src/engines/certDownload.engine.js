@@ -106,14 +106,20 @@ async function downloadCertificateByType(cert = {}) {
     };
   }
 
-  // Global single-Chrome mutex lock: prevent simultaneous logins from killing the Jharsewa session
+  // Global single-Chrome mutex lock with auto-release if older than 60s
   if (global.__cscDownloadLock) {
-    throw new Error('Ek download already chal raha hai, kripya uske complete hone ka intezaar karein.');
+    const lockAgeMs = Date.now() - (global.__cscDownloadLockSince || 0);
+    if (lockAgeMs < 60000) {
+      throw new Error('Background download chal raha hai, kripya 15-20 second baad Retry dabayein.');
+    }
+    console.warn('⚠️ [CertDownloadEngine] Releasing stale download lock (>60s).');
+    global.__cscDownloadLock = false;
   }
 
   console.log(`🚀 [CertDownloadEngine] Category=${category} | Ref=${refNo} | LinkPriorities=${priorities.join(', ')}`);
 
   global.__cscDownloadLock = true;
+  global.__cscDownloadLockSince = Date.now();
   let result = null;
   try {
     // Invoke core download engine with category metadata attached
@@ -125,6 +131,7 @@ async function downloadCertificateByType(cert = {}) {
     }, null);
   } finally {
     global.__cscDownloadLock = false;
+    global.__cscDownloadLockSince = 0;
   }
 
   const sourcePath = result && (result.pdfPath || result.filePath || result.path);
