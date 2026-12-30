@@ -685,13 +685,13 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   let downloadedFilePath = null;
   let downloadAttempts = 0;
 
-  while (downloadAttempts < 35 && !downloadedFilePath) {
+  while (downloadAttempts < 60 && !downloadedFilePath) {
     downloadAttempts++;
     await new Promise(r => setTimeout(r, 1000));
 
     // Check public/downloads first
     const appFiles = getDirFiles(downloadsDir);
-    const newAppPdf = appFiles.find(f => f.mtime >= startTimeMs && f.name.endsWith('.pdf') && !f.name.endsWith('.crdownload') && !f.name.endsWith('.tmp'));
+    const newAppPdf = appFiles.find(f => f.mtime >= startTimeMs && f.name.toLowerCase().endsWith('.pdf') && !f.name.toLowerCase().endsWith('.crdownload') && !f.name.toLowerCase().endsWith('.tmp'));
 
     if (newAppPdf) {
       downloadedFilePath = newAppPdf.fullPath;
@@ -701,7 +701,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
 
     // Check system user Downloads directory as fallback
     const sysFiles = getDirFiles(systemUserDownloads);
-    const newSysPdf = sysFiles.find(f => f.mtime >= startTimeMs && f.name.endsWith('.pdf') && !f.name.endsWith('.crdownload') && !f.name.endsWith('.tmp'));
+    const newSysPdf = sysFiles.find(f => f.mtime >= startTimeMs && f.name.toLowerCase().endsWith('.pdf') && !f.name.toLowerCase().endsWith('.crdownload') && !f.name.toLowerCase().endsWith('.tmp'));
 
     if (newSysPdf) {
       downloadedFilePath = newSysPdf.fullPath;
