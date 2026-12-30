@@ -530,15 +530,18 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
           // ENGINE 4: JHCBC / JHCOB / JHCSC / JHCST / JHEWS (Caste & Category Certificates) Engine
           // ----------------------------------------------------
           if (['JHCBC', 'JHCOB', 'JHCSC', 'JHCST', 'JHEWS', 'EWS'].includes(pUpper)) {
-            // Prioritize English Output Certificate
+            // Prioritize Central English Output Certificate (e.g. OutputCertificatecentralEng), then standard English
             const engLink = links.find(a => {
               const txt = (a.innerText || a.value || '').toLowerCase().replace(/\s+/g, '');
               const oc = (a.getAttribute('onclick') || '').toLowerCase();
-              return txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
+              return txt.includes('outputcertificatecentraleng') || oc.includes('outputcertificatecentraleng') ||
+                txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
             });
             if (engLink) return trigger(engLink);
 
-            // Fallback via splitRelatedDocument targeting outputcertificateEng
+            // Fallback via splitRelatedDocument targeting OutputCertificatecentralEng / outputcertificateEng
+            const splitCentral = triggerSplitDoc('OutputCertificatecentralEng', null);
+            if (splitCentral) return splitCentral;
             const splitRes = triggerSplitDoc('outputcertificateEng', null);
             if (splitRes) return splitRes;
           }
@@ -550,7 +553,8 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
             const txt = (a.innerText || a.value || '').toLowerCase().replace(/\s+/g, '');
             const oc = (a.getAttribute('onclick') || '').toLowerCase();
             if (oc.includes('home.do') || oc.includes('logout') || oc.includes('splitrelateddocument')) return false;
-            return txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
+            return txt.includes('outputcertificatecentraleng') || oc.includes('outputcertificatecentraleng') ||
+              txt.includes('outputcertificateeng') || txt.includes('english') || oc.includes('outputcertificateeng');
           });
 
           const fallbackLink = englishLink || links.find(a => {
