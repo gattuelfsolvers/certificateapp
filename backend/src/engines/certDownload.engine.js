@@ -16,7 +16,7 @@ const { downloadCertificatePDF2 } = require('../services/downloadEngine2.service
 function detectCertCategory(refNo = '') {
   const r = String(refNo).toUpperCase().trim();
   if (r.startsWith('JHIC')) return 'INCOME';
-  if (r.startsWith('JHLRCO') || r.startsWith('JHRES')) return 'RESIDENTIAL';
+  if (r.startsWith('JHLRCO') || r.startsWith('JHRES') || r.startsWith('JHRC') || r.startsWith('JHLRSDO')) return 'RESIDENTIAL';
   if (r.startsWith('JHCBC') || r.startsWith('JHCSC') || r.startsWith('JHCST') || r.startsWith('JHCOB') || r.startsWith('JHOBCH')) return 'CASTE';
   if (r.startsWith('JHEWS')) return 'EWS';
   if (r.startsWith('JHMC')) return 'MARRIAGE';
@@ -41,7 +41,9 @@ const DOWNLOAD_LINK_PRIORITIES = {
     'certificate'
   ],
   RESIDENTIAL: [
+    'lrccertificate',
     'outputcertificateeng',
+    'output',
     'localresident',
     'residentialcertificate',
     'outputcertificate',
