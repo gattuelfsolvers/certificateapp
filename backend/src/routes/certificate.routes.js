@@ -161,6 +161,66 @@ router.get('/auto-download-status', (req, res) => {
   });
 });
 
+// 8.2c Enqueue already-DELIVERED certificates for silent background download when idle
+router.post('/enqueue-auto-downloads', (req, res) => {
+  try {
+    const path = require('path');
+    const fs = require('fs');
+    const { items } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) return res.json({ success: true, queued: 0 });
+
+    const downloadsDir = path.join(__dirname, '../../public/downloads');
+    if (!fs.existsSync(downloadsDir)) fs.mkdirSync(downloadsDir, { recursive: true });
+    const existingFiles = fs.readdirSync(downloadsDir).filter(f => f.toLowerCase().endsWith('.pdf'));
+
+    if (!global.__pendingAutoDownloads) global.__pendingAutoDownloads = [];
+    let added = 0;
+
+    for (const item of items) {
+      const refUpper = String(item?.refNo || '').toUpperCase().trim();
+      if (!refUpper) continue;
+      const safeRef = refUpper.replace(/[\\/:*?"<>|]+/g, '_');
+      const alreadyExists = existingFiles.some(f => f.toUpperCase().includes(safeRef));
+      if (alreadyExists) continue;
+      if (global.__activeAutoDownloadRef === refUpper) continue;
+      if (global.__pendingAutoDownloads.some(d => d.refNo === refUpper)) continue;
+
+      global.__pendingAutoDownloads.push({
+        refNo: refUpper,
+        applicantName: item.applicantName,
+        entryDate: item.entryDate
+      });
+      added++;
+    }
+
+    if (!global.__autoDownloadTimer && global.__pendingAutoDownloads.length > 0) {
+      global.__autoDownloadTimer = setInterval(async () => {
+        if (global.__isAutoDownloading) return;
+        if (!global.__pendingAutoDownloads || global.__pendingAutoDownloads.length === 0) return;
+
+        const nextCert = global.__pendingAutoDownloads.shift();
+        global.__isAutoDownloading = true;
+        global.__activeAutoDownloadRef = nextCert.refNo;
+        try {
+          const { downloadCertificateByType } = require('../engines/certDownload.engine');
+          console.log(`📥 [SilentAutoDownload] Downloading existing DELIVERED PDF: ${nextCert.refNo}`);
+          await downloadCertificateByType(nextCert);
+          console.log(`✅ [SilentAutoDownload] Ready in background: ${nextCert.refNo}`);
+        } catch (dlErr) {
+          console.warn(`⚠️ [SilentAutoDownload] Skipped ${nextCert.refNo}:`, dlErr.message);
+        } finally {
+          global.__isAutoDownloading = false;
+          global.__activeAutoDownloadRef = null;
+        }
+      }, 5000);
+    }
+
+    return res.json({ success: true, queued: added, totalQueue: global.__pendingAutoDownloads.length });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // 8.2 List all locally cached PDF files in backend/public/downloads (must be BEFORE /:id)
 router.get('/downloaded-list', (req, res) => {
   try {
