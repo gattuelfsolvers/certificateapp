@@ -152,6 +152,57 @@ router.get('/', async (req, res) => {
 });
 
 // 2. Get single certificate by ID
+// 8.2 List all locally cached PDF files in backend/public/downloads (must be BEFORE /:id)
+router.get('/downloaded-list', (req, res) => {
+  try {
+    const path = require('path');
+    const fs = require('fs');
+    const downloadsDir = path.join(__dirname, '../../public/downloads');
+    if (!fs.existsSync(downloadsDir)) return res.json({ success: true, files: [] });
+    const files = fs.readdirSync(downloadsDir).filter(f => f.toLowerCase().endsWith('.pdf'));
+    return res.json({ success: true, files });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 8.3 Open locally cached PDF directly in browser tab for instant Print (must be BEFORE /:id)
+router.get('/view-pdf', (req, res) => {
+  try {
+    const path = require('path');
+    const fs = require('fs');
+    const { refNo, applicantName } = req.query || {};
+    if (!refNo) return res.status(400).send('refNo required');
+
+    const safeApplicant = String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const safeRef = String(refNo).trim().replace(/[\\/:*?"<>|]+/g, '_');
+    const fileName = `${safeApplicant}_${safeRef}.pdf`;
+    const downloadsDir = path.join(__dirname, '../../public/downloads');
+    let targetPath = path.join(downloadsDir, fileName);
+
+    if (!fs.existsSync(targetPath) && fs.existsSync(downloadsDir)) {
+      const origPath = path.join(downloadsDir, `${safeRef}.pdf`);
+      if (fs.existsSync(origPath)) {
+        targetPath = origPath;
+      } else {
+        const numPart = safeRef.split('_').pop();
+        const found = fs.readdirSync(downloadsDir).find(f => f.toLowerCase().endsWith('.pdf') && f.includes(numPart));
+        if (found) targetPath = path.join(downloadsDir, found);
+      }
+    }
+
+    if (!fs.existsSync(targetPath)) {
+      return res.status(404).send('PDF not found locally. Please click Download first.');
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${path.basename(targetPath)}"`);
+    return fs.createReadStream(targetPath).pipe(res);
+  } catch (err) {
+    return res.status(500).send(err.message);
+  }
+});
+
 router.get('/:id', async (req, res) => {
   try {
     const certificate = await prisma.certificate.findUnique({
@@ -659,52 +710,6 @@ router.post('/download-pdf', async (req, res) => {
   } catch (error) {
     console.error('Error in download-pdf endpoint:', error);
     return res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// 8.2 List all locally cached PDF files in backend/public/downloads
-router.get('/downloaded-list', (req, res) => {
-  try {
-    const path = require('path');
-    const fs = require('fs');
-    const downloadsDir = path.join(__dirname, '../../public/downloads');
-    if (!fs.existsSync(downloadsDir)) return res.json({ success: true, files: [] });
-    const files = fs.readdirSync(downloadsDir).filter(f => f.toLowerCase().endsWith('.pdf'));
-    return res.json({ success: true, files });
-  } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// 8.3 Open locally cached PDF directly in browser tab for instant Print
-router.get('/view-pdf', (req, res) => {
-  try {
-    const path = require('path');
-    const fs = require('fs');
-    const { refNo, applicantName } = req.query || {};
-    if (!refNo) return res.status(400).send('refNo required');
-
-    const safeApplicant = String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim();
-    const safeRef = String(refNo).trim().replace(/[\\/:*?"<>|]+/g, '_');
-    const fileName = `${safeApplicant}_${safeRef}.pdf`;
-    const downloadsDir = path.join(__dirname, '../../public/downloads');
-    let targetPath = path.join(downloadsDir, fileName);
-
-    if (!fs.existsSync(targetPath) && fs.existsSync(downloadsDir)) {
-      const numPart = safeRef.split('_').pop();
-      const found = fs.readdirSync(downloadsDir).find(f => f.endsWith('.pdf') && f.includes(numPart));
-      if (found) targetPath = path.join(downloadsDir, found);
-    }
-
-    if (!fs.existsSync(targetPath)) {
-      return res.status(404).send('PDF not found locally. Please click Download first.');
-    }
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${path.basename(targetPath)}"`);
-    return fs.createReadStream(targetPath).pipe(res);
-  } catch (err) {
-    return res.status(500).send(err.message);
   }
 });
 
