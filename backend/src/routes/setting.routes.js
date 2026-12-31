@@ -29,7 +29,7 @@ router.post('/restart-engine', (req, res) => {
     setTimeout(() => {
       try {
         const appRoot = path.join(__dirname, '../..');
-        const child = spawn(process.execPath, ['src/server.js'], {
+        const child = spawn('cmd.exe', ['/c', `timeout /t 2 /nobreak >nul && "${process.execPath}" src/server.js`], {
           cwd: appRoot,
           detached: true,
           stdio: 'ignore',
@@ -38,7 +38,7 @@ router.post('/restart-engine', (req, res) => {
         child.unref();
       } catch (e) {}
       process.exit(0);
-    }, 600);
+    }, 300);
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
