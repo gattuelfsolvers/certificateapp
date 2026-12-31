@@ -252,10 +252,11 @@ router.post('/send-downloaded-pdf', async (req, res) => {
     }
 
     const { sendPDFDocument } = require('../services/whatsapp.service');
-    const fileName = `${String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim()}_${safeRef}.pdf`;
-    const caption = `📄 *APNA DIGITAL HUB*\nआवेदक: *${applicantName || ''}*\nप्रमाण पत्र: *${certType || ''}*\nरेफरेंस नंबर: *${refNo}*\n\n✅ आपका प्रमाण पत्र PDF संलग्न है। धन्यवाद!`;
-
-    const waRes = await sendPDFDocument(mobile, targetPath, fileName, caption);
+    const waRes = await sendPDFDocument(mobile, targetPath, {
+      applicantName: applicantName || '',
+      certType: certType || '',
+      refNo: refNo || ''
+    });
     return res.json({ success: true, message: `PDF +91 ${mobile} ke WhatsApp par bhej diya gaya!`, waRes });
   } catch (err) {
     console.error('Error in send-downloaded-pdf:', err);
