@@ -1701,6 +1701,7 @@ Contact: 7781931880
 
             {/* COMPACT ENGINE STATUS PILL */}
             {engineStatus === 'ONLINE' ? (
+              <>
               <button
                 type="button"
                 onClick={checkLocalEngine}
@@ -1714,6 +1715,24 @@ Contact: 7781931880
                 <span className="hidden sm:inline">Engine Active</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
               </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  showToast('info', 'Restarting Engine...', 'Local Engine restart ho raha hai, 3 second wait karein...');
+                  try {
+                    await axios.post('http://localhost:5000/api/settings/restart-engine');
+                  } catch (e) {}
+                  setTimeout(() => {
+                    checkLocalEngine();
+                    showToast('success', 'Engine Restarted', 'Local Engine restart complete!');
+                  }, 3500);
+                }}
+                title="Restart Local Engine"
+                className="flex items-center justify-center p-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 border border-amber-300/40 text-xs font-black shadow-xs cursor-pointer transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+              </>
             ) : (
               <button
                 type="button"
