@@ -20,6 +20,30 @@ router.get('/jharsewa-credentials', async (req, res) => {
 });
 
 // Validate and Test Jharsewa Credentials Live
+router.post('/restart-engine', (req, res) => {
+  try {
+    const { spawn } = require('child_process');
+    const path = require('path');
+    res.json({ success: true, message: 'Local Engine restarting...' });
+
+    setTimeout(() => {
+      try {
+        const appRoot = path.join(__dirname, '../..');
+        const child = spawn(process.execPath, ['src/server.js'], {
+          cwd: appRoot,
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        });
+        child.unref();
+      } catch (e) {}
+      process.exit(0);
+    }, 600);
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 router.post('/validate-jharsewa', async (req, res) => {
   try {
     const { username, password } = req.body;

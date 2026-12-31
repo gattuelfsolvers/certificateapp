@@ -3218,6 +3218,26 @@ Contact: 7781931880
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              {engineStatus === 'ONLINE' && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    showToast('info', 'Restarting Engine...', 'Local Engine restart ho raha hai, 3 second wait karein...');
+                    try {
+                      await axios.post('http://localhost:5000/api/settings/restart-engine');
+                    } catch (e) {}
+                    setTimeout(() => {
+                      checkLocalEngine();
+                      showToast('success', 'Engine Restarted', 'Local Engine restart check complete!');
+                    }, 3500);
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-extrabold text-xs transition flex items-center justify-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Restart Engine</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={checkLocalEngine}
