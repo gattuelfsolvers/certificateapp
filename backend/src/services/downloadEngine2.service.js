@@ -152,13 +152,17 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   if (dateCheckResult.inside) {
     console.log(`   --> ✅ Certificate date (${certDateFormatted}) is ALREADY inside selected date range. Leaving date inputs 100% UNTOUCHED!`);
   } else {
-    console.log(`   --> ⚠️ Certificate date (${certDateFormatted}) is outside current window. Safely updating date range...`);
-    const todayStr = formatDateDDMMYYYY(new Date());
-    let pastDateStr = '01/01/2024';
+    console.log(`   --> ⚠️ Certificate date (${certDateFormatted}) is outside current window. Using tight ±2 day window for instant load...`);
+    let fromDateStr = certDateFormatted;
+    let toDateStr = certDateFormatted;
     if (!isNaN(certDateObj.getTime())) {
-      const past = new Date(certDateObj.getTime());
-      past.setDate(past.getDate() - 30);
-      pastDateStr = formatDateDDMMYYYY(past);
+      const fromD = new Date(certDateObj.getTime());
+      fromD.setDate(fromD.getDate() - 2);
+      const toD = new Date(certDateObj.getTime());
+      toD.setDate(toD.getDate() + 2);
+      const nowD = new Date();
+      fromDateStr = formatDateDDMMYYYY(fromD);
+      toDateStr = formatDateDDMMYYYY(toD > nowD ? nowD : toD);
     }
 
     await page.evaluate((fDate, tDate) => {
@@ -174,7 +178,7 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
         toInput.dispatchEvent(new Event('input', { bubbles: true }));
         toInput.dispatchEvent(new Event('change', { bubbles: true }));
       }
-    }, pastDateStr, todayStr);
+    }, fromDateStr, toDateStr);
   }
 
   console.log(`   --> ⏳ Waiting 1.2s after Date Range evaluation...`);
