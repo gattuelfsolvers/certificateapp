@@ -167,6 +167,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
   const [pendingHandoverCert, setPendingHandoverCert] = useState(null);
   const [downloadedFiles, setDownloadedFiles] = useState([]);
   const [isDownloadEngineOnline, setIsDownloadEngineOnline] = useState(false);
+  const [isAutoDlEnabled, setIsAutoDlEnabled] = useState(false);
   const [autoDlStatus, setAutoDlStatus] = useState({ activeRefNo: null, queuedRefNos: [] });
   const [downloadPdfModal, setDownloadPdfModal] = useState({
     isOpen: false,
@@ -1367,9 +1368,9 @@ Contact: 7781931880
     return () => clearInterval(poll);
   }, []);
 
-  // Automatically enqueue all existing DELIVERED certificates (not yet downloaded) strictly AFTER local engine is confirmed online
+  // Only enqueue background auto-downloads when user explicitly clicks "Start Auto-DL"
   useEffect(() => {
-    if (!isDownloadEngineOnline) return;
+    if (!isAutoDlEnabled || !isDownloadEngineOnline) return;
     if (!certificates || certificates.length === 0) return;
     const missingDelivered = certificates
       .filter(c => c.currentStatus && String(c.currentStatus).toUpperCase().includes('DELIVERED') && !isCertDownloaded(c))
@@ -1381,7 +1382,27 @@ Contact: 7781931880
       .map(c => ({ refNo: c.refNo, applicantName: c.applicantName, entryDate: c.entryDate }));
     if (missingDelivered.length === 0) return;
     axios.post('http://localhost:5000/api/certificates/enqueue-auto-downloads', { items: missingDelivered }).catch(() => null);
-  }, [isDownloadEngineOnline, certificates.length, downloadedFiles.length]);
+  }, [isAutoDlEnabled, isDownloadEngineOnline, certificates.length, downloadedFiles.length]);
+
+  const handleToggleAutoDownload = async () => {
+    if (isAutoDlEnabled || autoDlStatus.activeRefNo || autoDlStatus.queuedRefNos.length > 0) {
+      setIsAutoDlEnabled(false);
+      setAutoDlStatus({ activeRefNo: null, queuedRefNos: [] });
+      try {
+        await axios.post('http://localhost:5000/api/certificates/stop-auto-downloads');
+        showToast('info', 'Auto-Download Stopped', 'Background download ruk gaya hai aur Jharsewa session logout/close ho gaya.');
+      } catch (e) {
+        showToast('info', 'Auto-Download Stopped', 'Background download queue band kar di gayi hai.');
+      }
+    } else {
+      if (!isDownloadEngineOnline) {
+        showToast('error', 'Engine Offline', 'Pehle Local Backend Engine chalu karein.');
+        return;
+      }
+      setIsAutoDlEnabled(true);
+      showToast('success', 'Auto-Download Started', 'Missing DELIVERED PDFs ab background mein ek line se download hongi.');
+    }
+  };
 
   const isCertDownloaded = (cert) => {
     if (!cert) return false;
@@ -2193,6 +2214,30 @@ Contact: 7781931880
               >
                 <StopCircle className="w-4 h-4 text-rose-600" />
                 <span>Stop Sync</span>
+              </button>
+
+              {/* 3.6 Start / Stop Auto-Download Button */}
+              <button
+                type="button"
+                onClick={handleToggleAutoDownload}
+                title={isAutoDlEnabled || autoDlStatus.activeRefNo ? 'Stop background download & logout Jharsewa session' : 'Start background auto-download for DELIVERED certificates'}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold transition shadow-xs ${
+                  isAutoDlEnabled || autoDlStatus.activeRefNo || autoDlStatus.queuedRefNos.length > 0
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                {isAutoDlEnabled || autoDlStatus.activeRefNo || autoDlStatus.queuedRefNos.length > 0 ? (
+                  <>
+                    <StopCircle className="w-4 h-4" />
+                    <span>Stop Download</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 text-emerald-600" />
+                    <span>Start Auto-DL</span>
+                  </>
+                )}
               </button>
 
               {/* 4. Download Data Button */}

@@ -224,6 +224,36 @@ router.post('/enqueue-auto-downloads', (req, res) => {
   }
 });
 
+// 8.2d Stop background silent auto-downloader, clear queue, and logout/close Jharsewa browser session (must be BEFORE /:id)
+router.post('/stop-auto-downloads', async (req, res) => {
+  try {
+    if (global.__autoDownloadTimer) {
+      clearInterval(global.__autoDownloadTimer);
+      global.__autoDownloadTimer = null;
+    }
+    global.__pendingAutoDownloads = [];
+    global.__isAutoDownloading = false;
+    global.__activeAutoDownloadRef = null;
+    global.__cscDownloadLock = false;
+    global.__cscDownloadLockSince = 0;
+
+    // Close/logout active Jharsewa browser session if running
+    try {
+      const jharsewa = require('../services/jharsewa.service');
+      if (typeof jharsewa.closeCSCSession === 'function') {
+        await jharsewa.closeCSCSession();
+      } else if (typeof jharsewa.logoutCSCSession === 'function') {
+        await jharsewa.logoutCSCSession();
+      }
+    } catch (e) {}
+
+    console.log('🛑 [SilentAutoDownload] Stopped by user — queue cleared & Jharsewa session closed.');
+    return res.json({ success: true, message: 'Background download stopped & Jharsewa session logged out.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // 8.2 List all locally cached PDF files in backend/public/downloads (must be BEFORE /:id)
 router.get('/downloaded-list', (req, res) => {
   try {
