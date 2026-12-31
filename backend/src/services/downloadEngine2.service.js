@@ -81,6 +81,16 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
     page = reloginRes.page;
   }
 
+  // Close any leftover popup tabs from previous downloads so warm session stays fast & clean
+  try {
+    const existingPages = await browser.pages();
+    for (const p of existingPages) {
+      if (p !== page) {
+        await p.close().catch(() => null);
+      }
+    }
+  } catch (cleanupErr) {}
+
   // Force bring browser window directly to the front of Windows desktop screen
   await page.bringToFront().catch(() => null);
 
@@ -777,6 +787,20 @@ async function downloadCertificatePDF2(cert, customMobile = null) {
   // STEP 15 & 16: Keep downloads 100% silent (do NOT auto-open Windows Explorer or PDF)
   console.log(`[Step 15/16] Identified PDF file location: ${downloadedFilePath}`);
   console.log(`[Step 16/16] PDF saved silently (Explorer auto-open disabled).`);
+
+  // Clean up leftover popup tabs & close open modal so the next download reuses the SAME warm session instantly
+  try {
+    const openPages = await browser.pages();
+    for (const p of openPages) {
+      if (p !== page) {
+        await p.close().catch(() => null);
+      }
+    }
+    await page.evaluate(() => {
+      const closeBtns = Array.from(document.querySelectorAll('.modal .close, button.close, div[id*="modal"] .close'));
+      closeBtns.forEach(b => { try { b.click(); } catch (e) {} });
+    }).catch(() => null);
+  } catch (postCleanupErr) {}
 
   // Dispatch via WhatsApp as well
   let waResult = { success: false };
