@@ -2169,6 +2169,38 @@ Contact: 7781931880
                 <option value="SDO_WAITING">SDO Waiting (SDO / DC)</option>
               </select>
 
+              {/* 2. Sync List Button (Live Jharsewa Sync for Current Filtered List) */}
+              <button 
+                onClick={handleSyncFilteredList}
+                disabled={isSyncingAll}
+                title="Sync live status for currently filtered certificates list"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-extrabold transition shadow-xs disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 text-cyan-600 ${isSyncingAll ? 'animate-spin' : ''}`} />
+                <span>Sync List</span>
+              </button>
+
+              {/* 3. Sync All Button */}
+              <button
+                onClick={handleSyncAll}
+                disabled={isSyncingAll}
+                title="Sync All Active Certificates"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs disabled:opacity-50"
+              >
+                <Zap className={`w-4 h-4 ${isSyncingAll ? 'animate-spin' : ''}`} />
+                <span>{isSyncingAll ? 'Syncing All...' : 'Sync All'}</span>
+              </button>
+
+              {/* 3.5 Stop Sync Button (Resets running syncs) */}
+              <button
+                onClick={handleStopAllSync}
+                title="Stop all running sync processes & reset"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition shadow-xs"
+              >
+                <StopCircle className="w-4 h-4 text-rose-600" />
+                <span>Stop Sync</span>
+              </button>
+
               {/* 1.5 Handed Over (Delivered Archive Page) Toggle */}
               <button
                 onClick={() => {
@@ -2201,38 +2233,6 @@ Contact: 7781931880
               >
                 <XCircle className={`w-4 h-4 ${showRejectedPage ? 'text-white' : 'text-rose-600'}`} />
                 <span>{showRejectedPage ? '← Back to Dashboard' : `Rejected (${rejectedListCount})`}</span>
-              </button>
-
-              {/* 2. Sync List Button (Live Jharsewa Sync for Current Filtered List) */}
-              <button 
-                onClick={handleSyncFilteredList}
-                disabled={isSyncingAll}
-                title="Sync live status for currently filtered certificates list"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-extrabold transition shadow-xs disabled:opacity-50"
-              >
-                <RefreshCw className={`w-4 h-4 text-cyan-600 ${isSyncingAll ? 'animate-spin' : ''}`} />
-                <span>Sync List</span>
-              </button>
-
-              {/* 3. Sync All Button */}
-              <button
-                onClick={handleSyncAll}
-                disabled={isSyncingAll}
-                title="Sync All Active Certificates"
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition shadow-xs disabled:opacity-50"
-              >
-                <Zap className={`w-4 h-4 ${isSyncingAll ? 'animate-spin' : ''}`} />
-                <span>{isSyncingAll ? 'Syncing All...' : 'Sync All'}</span>
-              </button>
-
-              {/* 3.5 Stop Sync Button (Resets running syncs) */}
-              <button
-                onClick={handleStopAllSync}
-                title="Stop all running sync processes & reset"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition shadow-xs"
-              >
-                <StopCircle className="w-4 h-4 text-rose-600" />
-                <span>Stop Sync</span>
               </button>
 
               {/* 3.6 Start / Stop Auto-Download Button */}
