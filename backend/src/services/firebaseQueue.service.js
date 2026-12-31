@@ -177,44 +177,6 @@ async function processQueueItem(certId, certData) {
 
     // 5. Send automated WhatsApp message to applicant if mobile is present, status ACTUALLY changed, AND autoStatusWhatsApp is enabled
     const hasStatusChanged = String(newStatus).trim().toUpperCase() !== String(oldStatus).trim().toUpperCase();
-    // Queue silent background auto-download (runs ONLY when sync queue is 100% idle)
-    if (hasStatusChanged && String(newStatus).toUpperCase().includes('DELIVERED')) {
-      if (!global.__pendingAutoDownloads) global.__pendingAutoDownloads = [];
-      const refUpper = String(certData.refNo || '').toUpperCase().trim();
-      if (refUpper && !global.__pendingAutoDownloads.some(d => d.refNo === refUpper)) {
-        global.__pendingAutoDownloads.push({
-          refNo: refUpper,
-          applicantName: certData.applicantName,
-          entryDate: certData.entryDate
-        });
-        console.log(`🕒 [SilentAutoDownload] Queued ${refUpper} (will download when sync queue is idle).`);
-      }
-      if (!global.__autoDownloadTimer) {
-        global.__autoDownloadTimer = setInterval(async () => {
-          if (global.__isAutoDownloading) return;
-          if (!global.__pendingAutoDownloads || global.__pendingAutoDownloads.length === 0) return;
-          if (pendingQueueItems.length > 0) return; // Wait until ALL syncs are completely finished!
-
-          const nextCert = global.__pendingAutoDownloads.shift();
-          global.__isAutoDownloading = true;
-          global.__activeAutoDownloadRef = nextCert.refNo;
-          try {
-            const { downloadCertificateByType } = require('../engines/certDownload.engine');
-            console.log(`📥 [SilentAutoDownload] Idle detected — silently downloading: ${nextCert.refNo}`);
-            await Promise.race([
-              downloadCertificateByType(nextCert),
-              new Promise((_, reject) => setTimeout(() => reject(new Error('Auto-download timed out (75s)')), 75000))
-            ]);
-            console.log(`✅ [SilentAutoDownload] Ready in background: ${nextCert.refNo}`);
-          } catch (dlErr) {
-            console.warn(`⚠️ [SilentAutoDownload] Skipped ${nextCert.refNo}:`, dlErr.message);
-          } finally {
-            global.__isAutoDownloading = false;
-            global.__activeAutoDownloadRef = null;
-          }
-        }, 5000);
-      }
-    }
     if (certData.mobile && !hasStatusChanged) {
       console.log(`ℹ️ [FirebaseQueue] Status unchanged (${oldStatus} -> ${newStatus}) for ${certData.refNo}. Skipping auto WhatsApp.`);
     }
