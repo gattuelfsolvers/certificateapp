@@ -2476,6 +2476,39 @@ Contact: 7781931880
                               <Edit className="w-4 h-4" />
                             </button>
 
+                            {/* 3.5 Send Downloaded PDF directly on WhatsApp (Delivered certificates) */}
+                            {cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED') && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!cert.mobile) {
+                                    showToast('error', 'Mobile Missing', 'Is certificate mein mobile number nahi hai.');
+                                    return;
+                                  }
+                                  showToast('info', 'Sending PDF...', `${cert.applicantName} (+91 ${cert.mobile}) ko WhatsApp par PDF bhej rahe hain...`);
+                                  try {
+                                    const res = await axios.post('http://localhost:5000/api/certificates/send-downloaded-pdf', {
+                                      refNo: cert.refNo,
+                                      applicantName: cert.applicantName,
+                                      certType: getCertFullDisplayName(cert.certType),
+                                      mobile: cert.mobile
+                                    });
+                                    if (res?.data?.success) {
+                                      showToast('success', 'WhatsApp Sent 🎉', `PDF +91 ${cert.mobile} ke WhatsApp par bhej diya gaya!`);
+                                    } else {
+                                      throw new Error(res?.data?.error || 'Send failed');
+                                    }
+                                  } catch (err) {
+                                    showToast('error', 'Send Failed', err?.response?.data?.error || err.message || 'WhatsApp PDF send nahi ho saka.');
+                                  }
+                                }}
+                                title={`Send downloaded PDF to +91 ${cert.mobile || ''} on WhatsApp`}
+                                className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shadow-xs"
+                              >
+                                <Send className="w-4 h-4 text-emerald-600" />
+                              </button>
+                            )}
+
                             {/* 4. Delete Entry (hidden for Delivered certificates) */}
                             {!(cert.currentStatus && String(cert.currentStatus).toUpperCase().includes('DELIVERED')) && (
                               <button

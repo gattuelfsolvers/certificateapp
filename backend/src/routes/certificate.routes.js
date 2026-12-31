@@ -224,6 +224,45 @@ router.post('/enqueue-auto-downloads', (req, res) => {
   }
 });
 
+// 8.2e Send locally downloaded PDF directly to customer's WhatsApp (1-click, no re-download)
+router.post('/send-downloaded-pdf', async (req, res) => {
+  try {
+    const path = require('path');
+    const fs = require('fs');
+    const { refNo, applicantName, certType, mobile } = req.body || {};
+    if (!refNo || !mobile) {
+      return res.status(400).json({ success: false, error: 'refNo aur mobile number dono zaroori hain.' });
+    }
+
+    const safeRef = String(refNo).trim().replace(/[\\/:*?"<>|]+/g, '_');
+    const downloadsDir = path.join(__dirname, '../../public/downloads');
+    if (!fs.existsSync(downloadsDir)) {
+      return res.status(404).json({ success: false, error: 'PDF abhi downloaded nahi hai. Pehle Download button dabayein.' });
+    }
+
+    let targetPath = path.join(downloadsDir, `${safeRef}.pdf`);
+    if (!fs.existsSync(targetPath)) {
+      const numPart = safeRef.split('_').pop();
+      const found = fs.readdirSync(downloadsDir).find(f => f.toLowerCase().endsWith('.pdf') && f.includes(numPart));
+      if (found) targetPath = path.join(downloadsDir, found);
+    }
+
+    if (!fs.existsSync(targetPath)) {
+      return res.status(404).json({ success: false, error: 'PDF abhi downloaded nahi hai. Pehle Download button dabayein.' });
+    }
+
+    const { sendPDFDocument } = require('../services/whatsapp.service');
+    const fileName = `${String(applicantName || 'Certificate').replace(/[\\/:*?"<>|]+/g, ' ').trim()}_${safeRef}.pdf`;
+    const caption = `📄 *APNA DIGITAL HUB*\nआवेदक: *${applicantName || ''}*\nप्रमाण पत्र: *${certType || ''}*\nरेफरेंस नंबर: *${refNo}*\n\n✅ आपका प्रमाण पत्र PDF संलग्न है। धन्यवाद!`;
+
+    const waRes = await sendPDFDocument(mobile, targetPath, fileName, caption);
+    return res.json({ success: true, message: `PDF +91 ${mobile} ke WhatsApp par bhej diya gaya!`, waRes });
+  } catch (err) {
+    console.error('Error in send-downloaded-pdf:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // 8.2d Stop background silent auto-downloader, clear queue, and logout/close Jharsewa browser session (must be BEFORE /:id)
 router.post('/stop-auto-downloads', async (req, res) => {
   try {
