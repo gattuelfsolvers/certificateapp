@@ -36,7 +36,7 @@ export default function CodeMasterView({ showToast }) {
     parentCatId: 'income',
     code: '',
     name: '',
-    prefix: 'JHIC/2026/',
+    prefix: `JHIC/${new Date().getFullYear()}/`,
     defaultFee: 100
   });
 
@@ -135,7 +135,7 @@ export default function CodeMasterView({ showToast }) {
       parentCatId: defaultCat,
       code: '',
       name: '',
-      prefix: 'JHIC/2026/',
+      prefix: `JHIC/${new Date().getFullYear()}/`,
       defaultFee: 100
     });
     setEditingSubService(null);
@@ -147,7 +147,7 @@ export default function CodeMasterView({ showToast }) {
       parentCatId: catId,
       code: sub.code,
       name: sub.name,
-      prefix: sub.prefix || `${sub.code}/2026/`,
+      prefix: sub.prefix || `${sub.code}/${new Date().getFullYear()}/`,
       defaultFee: sub.defaultFee || 100
     });
     setEditingSubService({ catId, oldCode: sub.code });
@@ -160,7 +160,7 @@ export default function CodeMasterView({ showToast }) {
       return {
         ...prev,
         parentCatId: catId,
-        prefix: `${codePart}/2026/`
+        prefix: `${codePart}/${new Date().getFullYear()}/`
       };
     });
   };
@@ -170,7 +170,7 @@ export default function CodeMasterView({ showToast }) {
     setSubForm(prev => ({
       ...prev,
       code: cleanCode,
-      prefix: `${cleanCode || 'CODE'}/2026/`
+      prefix: `${cleanCode || 'CODE'}/${new Date().getFullYear()}/`
     }));
   };
 
@@ -271,7 +271,7 @@ export default function CodeMasterView({ showToast }) {
               </span>
             </h2>
             <p className="text-xs text-slate-400 mt-1 max-w-xl">
-              Add, edit, or remove parent categories, certificate sub-types, custom prefix codes (e.g., <span className="text-emerald-300 font-mono">JHIC/2026/</span>), and default fees.
+              Add, edit, or remove parent categories, certificate sub-types, custom prefix codes (e.g., <span className="text-emerald-300 font-mono">JHIC/${new Date().getFullYear()}/</span>), and default fees.
             </p>
           </div>
         </div>
@@ -615,7 +615,7 @@ export default function CodeMasterView({ showToast }) {
                   required
                   value={subForm.prefix}
                   onChange={(e) => setSubForm(prev => ({ ...prev, prefix: e.target.value }))}
-                  placeholder="e.g. JHIC/2026/"
+                  placeholder="e.g. JHIC/${new Date().getFullYear()}/"
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-blue-700 font-mono font-bold focus:ring-2 focus:ring-emerald-500/20"
                 />
                 <p className="text-[10px] text-slate-400 mt-1">This prefix will be automatically locked in the reference number field.</p>
