@@ -817,7 +817,7 @@ Contact: 7781931880
         const listLines = savedPayloads.map((p, idx) =>
           `${idx + 1}. *${getCertFullDisplayName(p.certType)}* — Ref: ${p.refNo}`
         ).join('\n');
-        const duesLine = totalDuesSum > 0 ? `\n💰 कुल बकाया राशि (Total Dues): *₹${totalDuesSum}*` : '';
+        const duesLine = totalDuesSum > 0 ? `\n💰 कुल बकाया राशि (Total Dues): *₹${totalDuesSum}*\n` : '';
         const combinedMessage = `*APNA DIGITAL HUB*
 (A Part of Gattu Computer Works)
 LIC Building, Khesmi, Gomoh, Dhanbad
@@ -829,9 +829,7 @@ Contact: 7781931880
 
 📜 *दर्ज किए गए प्रमाण पत्र (${savedPayloads.length}):*
 ${listLines}
-
-💵 कुल शुल्क: *₹${totalFeeSum}* | जमा: *₹${totalPaidSum}*${duesLine}
-
+${duesLine}
 किसी प्रकार के अपडेट पर आपको सूचित किया जाएगा। धन्यवाद!`;
         axios.post('http://localhost:5000/api/whatsapp/test-message', {
           mobile: first.mobile,
