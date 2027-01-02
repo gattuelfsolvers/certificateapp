@@ -6,7 +6,7 @@ import {
   Key, User, Lock, ShieldCheck, Building2, Store, Phone, MapPin, BadgeCheck, LogOut, Eye, PanelRight, PanelRightClose, Code, LayoutDashboard, Sliders, MoreVertical, Power,
   PartyPopper, ArrowRight, Sparkles, StopCircle
 } from 'lucide-react';
-import { CERTIFICATE_CATEGORIES as DEFAULT_CATEGORIES } from '../constants/certificateTypes';
+import { CERTIFICATE_CATEGORIES as DEFAULT_CATEGORIES, getDynamicRefPrefix } from '../constants/certificateTypes';
 import { 
   fetchCertificatesFromFirebase, 
   subscribeCertificatesFromFirebase, 
@@ -546,7 +546,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
     }
 
     const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices).find(s => s.code === defaultType);
-    const prefix = subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`;
+    const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`, itemForm.entryDate);
     const fee = subObj ? subObj.defaultFee : 100;
 
     setApplicantInfo({ applicantName: '', mobile: '', address: '' });
@@ -563,7 +563,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
 
   const handleItemCertTypeChange = (code) => {
     const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices).find(s => s.code === code);
-    const prefix = subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`;
+    const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`, itemForm.entryDate);
     const fee = subObj ? subObj.defaultFee : 100;
 
     setItemForm(prev => ({
@@ -604,7 +604,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
     const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices).find(s => s.code === itemForm.certType);
     setItemForm(prev => ({
       ...prev,
-      refNo: subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`
+      refNo: getDynamicRefPrefix(subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`)
     }));
   };
 
@@ -620,7 +620,7 @@ export default function ClientDashboard({ clientData, onLogout }) {
     setApplicantInfo({ applicantName: '', mobile: '', address: '' });
     setItemForm({
       certType: 'JHIC',
-      refNo: subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`,
+      refNo: getDynamicRefPrefix(subObj ? subObj.prefix : `JHIC/${new Date().getFullYear()}/`),
       entryDate: new Date().toISOString().split('T')[0],
       totalFee: 100
     });
@@ -2633,20 +2633,20 @@ Contact: 7781931880
                       <span className="px-3 py-2 bg-slate-100 text-blue-800 font-mono font-black border-r border-slate-300 text-xs select-none whitespace-nowrap">
                         {(() => {
                           const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === itemForm.certType);
-                          return subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                          return getDynamicRefPrefix(subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`, itemForm.entryDate);
                         })()}
                       </span>
                       <input
                         type="text"
                         value={(() => {
                           const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === itemForm.certType);
-                          const prefix = subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                          const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`, itemForm.entryDate);
                           const currentVal = itemForm.refNo || '';
                           return currentVal.startsWith(prefix) ? currentVal.slice(prefix.length) : currentVal;
                         })()}
                         onChange={(e) => {
                           const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === itemForm.certType);
-                          const prefix = subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                          const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `${itemForm.certType || 'JHIC'}/${new Date().getFullYear()}/`, itemForm.entryDate);
                           const serialOnly = (e.target.value || '').replace(/[^a-zA-Z0-9]/g, '');
                           setItemForm(prev => ({ ...prev, refNo: prefix + serialOnly }));
                         }}
@@ -2945,7 +2945,7 @@ Contact: 7781931880
                     <span className="px-3 py-2 bg-slate-200/80 text-blue-900 font-mono font-black border-r border-slate-300 text-xs select-none whitespace-nowrap">
                       {(() => {
                         const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === editFormData.certType);
-                        return subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                        return getDynamicRefPrefix(subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`, editFormData.entryDate);
                       })()}
                     </span>
                     <input
@@ -2953,13 +2953,13 @@ Contact: 7781931880
                       required
                       value={(() => {
                         const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === editFormData.certType);
-                        const prefix = subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                        const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`, editFormData.entryDate);
                         const currentVal = editFormData.refNo || '';
                         return currentVal.startsWith(prefix) ? currentVal.slice(prefix.length) : currentVal;
                       })()}
                       onChange={(e) => {
                         const subObj = CERTIFICATE_CATEGORIES.flatMap(c => c.subServices || []).find(s => s.code === editFormData.certType);
-                        const prefix = subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`;
+                        const prefix = getDynamicRefPrefix(subObj ? subObj.prefix : `${editFormData.certType || 'JHIC'}/${new Date().getFullYear()}/`, editFormData.entryDate);
                         const serialOnly = (e.target.value || '').replace(/[^a-zA-Z0-9]/g, '');
                         setEditFormData(prev => ({ ...prev, refNo: prefix + serialOnly }));
                       }}
